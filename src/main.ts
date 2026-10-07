@@ -1,210 +1,26 @@
 import './style.css';
-
-type Vec = { x: number; y: number };
-type RopeKind = 'rope' | 'steel' | 'vine' | 'elastic';
-
-interface PegDef { id: string; x: number; y: number; radius: number; }
-interface RopeDef {
-  id: string;
-  a: string;
-  b: string;
-  segments: number;
-  kind?: RopeKind;
-  cuttable?: boolean;
-}
-interface RingDef { x: number; y: number; radius: number; mass: number; }
-interface TargetDef { x: number; y: number; radius: number; settleMs: number; }
-interface LevelDef {
-  id: string;
-  tour: string;
-  name: string;
-  hint: string;
-  pegs: PegDef[];
-  ropes: RopeDef[];
-  ring: RingDef;
-  target: TargetDef;
-  parCuts: number;
-}
-
-const LEVELS: LevelDef[] = [
-  {
-    id: '1-1', tour: 'Tour 1 · Gravity Basics', name: 'The First Cut',
-    hint: 'Cut both supporting rope spans. Let gravity do the rest.',
-    pegs: [
-      { id: 'left', x: 92, y: 180, radius: 14 },
-      { id: 'right', x: 908, y: 180, radius: 14 }
-    ],
-    ropes: [
-      { id: 'leftSupport', a: 'left', b: 'ring', segments: 18, kind: 'rope', cuttable: true },
-      { id: 'rightSupport', a: 'ring', b: 'right', segments: 18, kind: 'rope', cuttable: true }
-    ],
-    ring: { x: 500, y: 350, radius: 22, mass: 2.2 },
-    target: { x: 500, y: 738, radius: 48, settleMs: 1000 },
-    parCuts: 2
-  }
-];
+import { LEVELS } from './levels';
+import type { LevelDef, PegDef } from './levels';
+import { STEP, World, dist } from './sim';
+import type { SimRope, Vec } from './sim';
 
 const COLORS = {
   bg: '#0b0e17', panel: '#111725', panel2: '#171f30', text: '#eef2ff', muted: '#8994ae', rope: '#d7d4cf', ropeShadow: '#726e67', steel: '#adb5bd', vine: '#7aa66c', elastic: '#c589d6', brass: '#c59a42', brassHi: '#f0c85f', peg: '#9aa5b8', target: '#65d6ae', danger: '#f47f7f'
 };
 
-function add(a: Vec, b: Vec): Vec { return { x: a.x + b.x, y: a.y + b.y }; }
-function sub(a: Vec, b: Vec): Vec { return { x: a.x - b.x, y: a.y - b.y }; }
-function mul(a: Vec, n: number): Vec { return { x: a.x * n, y: a.y * n }; }
-function len(a: Vec): number { return Math.hypot(a.x, a.y); }
-function norm(a: Vec): Vec { const l = len(a) || 1; return { x: a.x / l, y: a.y / l }; }
-function dist(a: Vec, b: Vec): number { return len(sub(a, b)); }
-function clamp(n: number, lo: number, hi: number): number { return Math.max(lo, Math.min(hi, n)); }
-
-class Particle {
-  pos: Vec;
-  prev: Vec;
-  pinned = false;
-  constructor(pos: Vec, pinned = false) {
-    this.pos = { ...pos };
-    this.prev = { ...pos };
-    this.pinned = pinned;
-  }
-}
-
-class SimRope {
-  readonly id: string;
-  readonly kind: RopeKind;
-  readonly cuttable: boolean;
-  particles: Particle[] = [];
-  restLength = 0;
-  stiffness = 1;
-  damping = 0.985;
-  gravityScale = 1;
-  severed = false;
-  breakIndex = -1;
-  ringEndpointIndex = -1;
-
-  constructor(def: RopeDef, a: Vec, b: Vec) {
-    this.id = def.id;
-    this.kind = def.kind ?? 'rope';
-    this.cuttable = def.cuttable ?? true;
-    const n = def.segments;
-    this.restLength = dist(a, b) / n;
-    this.stiffness = this.kind === 'elastic' ? 0.8 : this.kind === 'rope' ? 0.96 : 1;
-    this.gravityScale = this.kind === 'vine' ? 0.6 : 1;
-    this.ringEndpointIndex = def.a === 'ring' ? 0 : def.b === 'ring' ? n : -1;
-    for (let i = 0; i <= n; i++) {
-      const t = i / n;
-      const sag = Math.sin(Math.PI * t) * Math.min(180, dist(a, b) * 0.26);
-      const p = { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t + sag };
-      const pinned = i === 0 || i === n ? i !== this.ringEndpointIndex : false;
-      this.particles.push(new Particle(p, pinned));
-    }
-  }
-
-  get endpoints(): [Particle, Particle] { return [this.particles[0], this.particles[this.particles.length - 1]]; }
-  get isSevered(): boolean { return this.severed; }
-
-  update(dt: number) {
-    if (this.severed) return;
-    const g = 1250 * this.gravityScale;
-    for (const p of this.particles) {
-      if (p.pinned) continue;
-      const velocity = mul(sub(p.pos, p.prev), this.damping);
-      p.prev = { ...p.pos };
-      p.pos = add(add(p.pos, velocity), { x: 0, y: g * dt * dt });
-    }
-  }
-
-  solve(iterations = 8) {
-    if (this.severed) return;
-    for (let k = 0; k < iterations; k++) {
-      for (let i = 0; i < this.particles.length - 1; i++) {
-        if (i === this.breakIndex) continue;
-        const a = this.particles[i];
-        const b = this.particles[i + 1];
-        const delta = sub(b.pos, a.pos);
-        const d = len(delta) || 0.0001;
-        const error = (d - this.restLength) / d;
-        const correction = mul(delta, 0.5 * error * this.stiffness);
-        if (!a.pinned) a.pos = add(a.pos, correction);
-        if (!b.pinned) b.pos = sub(b.pos, correction);
-      }
-    }
-  }
-
-  cutAtSegment(start: Vec, end: Vec, cutRadius: number): boolean {
-    if (!this.cuttable || this.particles.length < 3 || this.severed) return false;
-    let best = -1;
-    let bestT = Infinity;
-    for (let i = 0; i < this.particles.length - 1; i++) {
-      const a = this.particles[i].pos;
-      const b = this.particles[i + 1].pos;
-      const r = sub(end, start);
-      const q = sub(b, a);
-      const cross = r.x * q.y - r.y * q.x;
-      if (Math.abs(cross) < 0.0001) continue;
-      const sT = ((a.x - start.x) * q.y - (a.y - start.y) * q.x) / cross;
-      const uT = ((a.x - start.x) * r.y - (a.y - start.y) * r.x) / cross;
-      if (sT >= 0 && sT <= 1 && uT >= 0 && uT <= 1 && sT < bestT) {
-        best = i; bestT = sT;
-      }
-    }
-    if (best >= 0) { this.removeSpan(best); return true; }
-
-    // Forgive near-miss swipes: find the closest rope segment to the swipe path.
-    let bestDistance = Infinity;
-    for (let i = 0; i < this.particles.length - 1; i++) {
-      const a = this.particles[i].pos; const b = this.particles[i + 1].pos;
-      const samples = [a, b, { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }];
-      for (const point of samples) {
-        const v = sub(end, start);
-        const t = clamp(((point.x - start.x) * v.x + (point.y - start.y) * v.y) / (v.x * v.x + v.y * v.y || 1), 0, 1);
-        const q = add(start, mul(v, t));
-        bestDistance = Math.min(bestDistance, dist(point, q));
-      }
-      if (bestDistance <= cutRadius) { this.removeSpan(i); return true; }
-    }
-    return false;
-  }
-
-  private removeSpan(index: number) {
-    this.severed = true;
-    this.breakIndex = index;
-    for (const p of this.particles) p.prev = { ...p.pos };
-  }
-}
-
-class Ring {
-  pos: Vec;
-  prev: Vec;
-  radius: number;
-  mass: number;
-  velocity: Vec = { x: 0, y: 0 };
-  released = false;
-  constructor(def: RingDef) {
-    this.pos = { x: def.x, y: def.y };
-    this.prev = { ...this.pos };
-    this.radius = def.radius;
-    this.mass = def.mass;
-  }
-
-  update(dt: number) {
-    if (!this.released) return;
-    this.prev = { ...this.pos };
-    this.velocity.y += 1250 * dt;
-    this.velocity.x *= 0.999;
-    this.velocity.y *= 0.999;
-    this.pos.x += this.velocity.x * dt;
-    this.pos.y += this.velocity.y * dt;
-  }
-}
+// The scene is viewed from slightly above: a horizontal circle is drawn as an ellipse this much as tall as it is wide.
+const TILT = 0.5;
+// Screen angle of the ring's axis when it lies flat (axis pointing up, so the ring can drop around the cone).
+const FLAT_RING = -Math.PI / 2;
 
 class Game {
   canvas: HTMLCanvasElement;
   ctx: CanvasRenderingContext2D;
   level!: LevelDef;
-  ropes: SimRope[] = [];
-  ring!: Ring;
+  world!: World;
   cuts = 0;
   state: 'playing' | 'won' | 'lost' = 'playing';
-  settleTimer = 0;
+  ringAngle = FLAT_RING;
   pointer: Vec | null = null;
   dragStart: Vec | null = null;
   dpr = Math.max(1, Math.min(2, window.devicePixelRatio || 1));
@@ -223,16 +39,19 @@ class Game {
 
   loadLevel(level: LevelDef) {
     this.level = structuredClone(level);
-    const ringNode: PegDef = { id: 'ring', x: level.ring.x, y: level.ring.y, radius: level.ring.radius };
-    const pegMap = new Map([...level.pegs, ringNode].map(p => [p.id, p]));
-    this.ropes = level.ropes.map(r => {
-      const a = pegMap.get(r.a)!; const b = pegMap.get(r.b)!;
-      return new SimRope(r, { x: a.x, y: a.y }, { x: b.x, y: b.y });
-    });
-    this.ring = new Ring(level.ring);
+    this.world = new World(this.level);
+    this.ringAngle = this.ringAngleGoal();
     this.cuts = 0;
     this.state = 'playing';
-    this.settleTimer = 0;
+  }
+
+  /** Strung on a rope the ring faces along the rope; otherwise it lies flat so it can drop around the cone. */
+  private ringAngleGoal(): number {
+    const axis = this.world.landed ? null : this.world.ringAxis;
+    if (!axis) return FLAT_RING;
+    // Point the axis rightwards so the ring's near and far sides never swap mid-swing.
+    const s = axis.x < 0 ? -1 : 1;
+    return Math.atan2(axis.y * s, axis.x * s);
   }
 
   resize() {
@@ -253,78 +72,20 @@ class Game {
 
   update(dt: number) {
     if (this.state !== 'playing') return;
-    for (const rope of this.ropes) { rope.update(dt); rope.solve(); }
-    this.updateRingConstraints(dt);
-    this.ring.update(dt);
-    this.resolveTarget(dt);
-    this.resolveBounds();
+    this.world.step(dt);
+    const turn = this.ringAngleGoal() - this.ringAngle;
+    this.ringAngle += Math.atan2(Math.sin(turn), Math.cos(turn)) * (1 - Math.exp(-10 * dt));
+    if (this.world.settled) this.win();
+    else if (this.world.outOfBounds) this.lose();
   }
 
-  private updateRingConstraints(dt: number) {
-    const activeSupports = this.ropes.filter(r => !r.isSevered);
-    if (this.ring.released) return;
-    if (activeSupports.length === 0) {
-      this.ring.released = true;
-      return;
-    }
-
-    const endpoints: Vec[] = [];
-    for (const rope of activeSupports) {
-      const endpoint = rope.ringEndpointIndex >= 0 ? rope.particles[rope.ringEndpointIndex] : null;
-      if (endpoint) endpoints.push(endpoint.pos);
-    }
-    if (endpoints.length >= 2) {
-      const target = { x: (endpoints[0].x + endpoints[1].x) / 2, y: (endpoints[0].y + endpoints[1].y) / 2 };
-      this.ring.pos.x += (target.x - this.ring.pos.x) * clamp(dt * 25, 0, 1);
-      this.ring.pos.y += (target.y - this.ring.pos.y) * clamp(dt * 25, 0, 1);
-      for (const rope of activeSupports) {
-        if (rope.ringEndpointIndex >= 0) rope.particles[rope.ringEndpointIndex].pos = { ...this.ring.pos };
-      }
-    } else if (endpoints.length === 1) {
-      const target = endpoints[0];
-      this.ring.pos.x += (target.x - this.ring.pos.x) * clamp(dt * 25, 0, 1);
-      this.ring.pos.y += (target.y - this.ring.pos.y) * clamp(dt * 25, 0, 1);
-      for (const rope of activeSupports) {
-        if (rope.ringEndpointIndex >= 0) rope.particles[rope.ringEndpointIndex].pos = { ...this.ring.pos };
-      }
-    }
-  }
-
-  private resolveTarget(dt: number) {
-    const target = this.level.target;
-    const catchRadius = target.radius + this.ring.radius * 0.9;
-    const nearTarget = dist(this.ring.pos, { x: target.x, y: target.y - 25 }) <= catchRadius;
-    const descending = this.ring.velocity.y >= -80;
-    if (nearTarget && descending && this.ring.pos.y >= target.y - 125) {
-      this.ring.pos.y = target.y - this.ring.radius - 15;
-      this.ring.velocity.x *= 0.65;
-      this.ring.velocity.y *= -0.12;
-      if (Math.abs(this.ring.velocity.y) < 60) this.ring.velocity.y = 0;
-      this.settleTimer += dt * 1000;
-      if (this.settleTimer >= target.settleMs) this.win();
-    } else if (this.ring.pos.y < target.y - 125) {
-      this.settleTimer = 0;
-    }
-  }
-
-  private resolveBounds() {
-    if (this.ring.pos.y > 850) this.lose();
-  }
-
+  /** One swipe is one cut, however many rope spans it crosses. */
   tryCut(start: Vec, end: Vec) {
     if (this.state !== 'playing') return;
-    let didCut = false;
-    for (const rope of this.ropes) {
-      if (rope.cutAtSegment(start, end, 30)) {
-        didCut = true;
-        this.cuts++;
-        break;
-      }
-    }
-    if (didCut && this.ropes.filter(r => !r.isSevered).length === 0) this.ring.released = true;
+    if (this.world.cut(start, end, 30) > 0) this.cuts++;
   }
 
-  win() { this.state = 'won'; this.ring.velocity = { x: 0, y: 0 }; }
+  win() { this.state = 'won'; this.world.ring.vel = { x: 0, y: 0 }; }
   lose() { this.state = 'lost'; }
   reset() { this.loadLevel(this.level); }
 
@@ -339,10 +100,12 @@ class Game {
     this.ctx.scale(this.scale, this.scale);
 
     this.drawBackdrop();
+    // The ring is drawn in two halves so ropes and the cone pass through it: far side behind, near side in front.
+    this.drawRing('far');
     this.drawTarget();
-    for (const rope of this.ropes) this.drawRope(rope);
+    for (const rope of this.world.ropes) this.drawRope(rope);
     for (const peg of this.level.pegs) this.drawPeg(peg);
-    this.drawRing();
+    this.drawRing('near');
     this.drawSwipeHint();
     this.ctx.restore();
   }
@@ -369,11 +132,17 @@ class Game {
 
   private drawTarget() {
     const t = this.level.target; const c = this.ctx;
+    const ry = t.radius * TILT;
     c.save(); c.translate(t.x, t.y);
-    c.fillStyle = 'rgba(101,214,174,.09)'; c.beginPath(); c.arc(0, 3, t.radius + 16, 0, Math.PI * 2); c.fill();
-    c.fillStyle = COLORS.target; c.beginPath(); c.moveTo(-t.radius, 0); c.lineTo(t.radius, 0); c.lineTo(0, -70); c.closePath(); c.fill();
-    c.fillStyle = '#d9fff1'; c.beginPath(); c.arc(0, -12, 5, 0, Math.PI * 2); c.fill();
-    c.fillStyle = 'rgba(255,255,255,.15)'; c.fillRect(-t.radius, 0, t.radius * 2, 6);
+    c.fillStyle = 'rgba(101,214,174,.09)'; c.beginPath(); c.ellipse(0, 4, t.radius + 18, (t.radius + 18) * TILT, 0, 0, Math.PI * 2); c.fill();
+    // Base disc, then the cone body: apex down to the base's left edge, round the near side of the base, back up to the apex.
+    c.fillStyle = '#2f8f72'; c.beginPath(); c.ellipse(0, 0, t.radius, ry, 0, 0, Math.PI * 2); c.fill();
+    const body = c.createLinearGradient(-t.radius, 0, t.radius, 0);
+    body.addColorStop(0, '#9af3d4'); body.addColorStop(0.4, COLORS.target); body.addColorStop(1, '#2a8468');
+    c.fillStyle = body;
+    c.beginPath(); c.moveTo(0, -t.height); c.lineTo(-t.radius, 0); c.ellipse(0, 0, t.radius, ry, 0, Math.PI, 0, true); c.closePath(); c.fill();
+    c.strokeStyle = 'rgba(255,255,255,.28)'; c.lineWidth = 2.5; c.lineCap = 'round';
+    c.beginPath(); c.moveTo(-3, -t.height + 14); c.lineTo(-t.radius * 0.42, -ry * 0.6); c.stroke();
     c.restore();
   }
 
@@ -392,30 +161,34 @@ class Game {
   }
 
   private strokeRope(rope: SimRope, offsetStripe = false) {
-    const c = this.ctx; const pts = rope.particles;
-    if (!pts.length) return;
-    const gap = rope.severed ? rope.breakIndex : -1;
-    const drawPart = (start: number, end: number) => {
-      if (end <= start) return;
-      c.beginPath(); c.moveTo(pts[start].pos.x, pts[start].pos.y);
-      for (let i = start + 1; i <= end; i++) c.lineTo(pts[i].pos.x, pts[i].pos.y + (offsetStripe ? 1.7 : 0));
+    const c = this.ctx;
+    for (const run of rope.runs) {
+      if (run.length < 2) continue;
+      c.beginPath(); c.moveTo(run[0].pos.x, run[0].pos.y);
+      for (let i = 1; i < run.length; i++) c.lineTo(run[i].pos.x, run[i].pos.y + (offsetStripe ? 1.7 : 0));
       c.stroke();
-    };
-    if (gap >= 0) {
-      drawPart(0, gap);
-      drawPart(gap + 1, pts.length - 1);
-    } else {
-      drawPart(0, pts.length - 1);
     }
   }
 
-  private drawRing() {
-    const r = this.ring; const c = this.ctx;
-    c.save(); c.translate(r.pos.x, r.pos.y);
-    c.shadowColor = 'rgba(0,0,0,.45)'; c.shadowBlur = 18; c.shadowOffsetY = 8;
-    c.lineWidth = 11; c.strokeStyle = '#705021'; c.beginPath(); c.arc(0, 0, r.radius, 0, Math.PI * 2); c.stroke();
-    c.shadowColor = 'transparent'; c.lineWidth = 6; c.strokeStyle = COLORS.brass; c.beginPath(); c.arc(0, 0, r.radius, 0, Math.PI * 2); c.stroke();
-    c.lineWidth = 2; c.strokeStyle = COLORS.brassHi; c.beginPath(); c.arc(-2, -2, r.radius - 4, 0, Math.PI * 1.35); c.stroke();
+  /**
+   * The ring is a circle tilted towards us, drawn in the frame where x is its axis and y its width. The near half (x < 0)
+   * faces the viewer and the far half (x > 0) faces away; whatever runs through the ring along its axis passes
+   * behind the near half and in front of the far half.
+   */
+  private drawRing(half: 'far' | 'near') {
+    const r = this.world.ring; const c = this.ctx;
+    const far = half === 'far';
+    const rx = r.radius * TILT, ry = r.radius;
+    const from = far ? -Math.PI / 2 - 0.1 : Math.PI / 2;
+    const to = far ? Math.PI / 2 + 0.1 : Math.PI * 1.5;
+    const arc = (inset = 0) => { c.beginPath(); c.ellipse(0, 0, rx - inset, ry - inset, 0, from, to); c.stroke(); };
+    c.save(); c.translate(r.pos.x, r.pos.y); c.rotate(this.ringAngle);
+    c.lineCap = 'butt';
+    if (far) { c.shadowColor = 'rgba(0,0,0,.45)'; c.shadowBlur = 18; c.shadowOffsetY = 8; }
+    c.lineWidth = r.tube * 2; c.strokeStyle = '#705021'; arc();
+    c.shadowColor = 'transparent';
+    c.lineWidth = r.tube * 1.2; c.strokeStyle = far ? '#9a7835' : COLORS.brass; arc();
+    if (!far) { c.lineWidth = r.tube * 0.35; c.strokeStyle = COLORS.brassHi; arc(r.tube * 0.3); }
     c.restore();
   }
 
@@ -497,10 +270,13 @@ function showOverlay() {
 resetBtn.addEventListener('click', () => { game.reset(); syncHud(); });
 overlayBtn.addEventListener('click', () => { game.reset(); syncHud(); });
 
+// Fixed-step simulation so gravity runs in real time regardless of display refresh rate.
 let last = performance.now();
+let accumulator = 0;
 function frame(now: number) {
-  const dt = Math.min(0.025, (now - last) / 1000); last = now;
-  game.update(dt); game.draw(); syncHud();
+  accumulator += Math.min(0.1, (now - last) / 1000); last = now;
+  while (accumulator >= STEP) { game.update(STEP); accumulator -= STEP; }
+  game.draw(); syncHud();
   if (game.state !== 'playing' && overlay.classList.contains('hidden')) showOverlay();
   requestAnimationFrame(frame);
 }

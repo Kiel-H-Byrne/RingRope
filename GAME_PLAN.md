@@ -10,28 +10,27 @@ The interesting decision is not the swipe mechanic itself; it is identifying the
 
 ### Tour 1 / Level 1-1
 - Fixed left/right pegs.
-- Two sagging rope supports.
-- Brass ring at the center.
+- One rope strung between the pegs, with the brass ring hanging on it (strung on the rope, free to slide). Level N has N ropes.
 - One cone target directly below.
-- Swipe across a rope to sever it.
-- Ring releases after both supports are cut.
+- Swipe across a rope to sever it; one swipe cuts every span it crosses.
+- Ring is free once it slides off a cut end or the segment it hangs on is cut.
 - Target requires a one-second settled state.
-- Cut count + par displayed.
+- Cut count (one swipe = one cut) + par displayed.
 - Reset/retry state.
 - Responsive mobile-first canvas.
 
-### Why two cuts?
-The first prototype intentionally establishes the central rule: the player must understand that cutting one supporting span changes the system, but the ring is not free until the remaining support is removed.
+### Why one rope per cut?
+The first prototype establishes the central rule: each rope holding the ring needs a cut, and *where* it is cut matters. Cut near the ring and it drops straight onto the target; cut near a peg and the ring slides down the long remaining rope and swings away.
 
 ## Physics model
 
-The MVP uses a lightweight **Verlet-style particle rope**:
+The MVP uses a lightweight **position-based particle rope** (fixed 120 Hz step, 4 substeps):
 
-- Each rope is a chain of particles.
-- Adjacent particles maintain a rest-length constraint.
-- Endpoints attached to static pegs are pinned.
-- The ring-side endpoint is dynamic and follows the ring until release.
-- Gravity acts on dynamic rope particles and on the ring after release.
+- Each rope is a chain of particles; the ring is a separate body strung on every rope that passes through it. A sliding point-on-segment constraint keeps it on the rope without fixing it to any one spot, and it slides off at a free end.
+- Adjacent particles maintain a max-length constraint (ropes resist stretch, not compression).
+- Pegs are pinned particles; everything else is dynamic.
+- Gravity is 9.8 m/s² (100 px = 1 m) on every dynamic particle, with no artificial damping.
+- Cutting marks segments as broken; the pieces keep their momentum and fall or swing.
 - Swipe detection intersects the player's gesture with rope segments.
 
 This intentionally avoids a full rigid-body engine in the MVP. The puzzle is dominated by rope constraints, not by arbitrary rigid-body interactions.
@@ -47,9 +46,9 @@ Levels should remain declarative. A future level can be expressed as:
   pegs: [...],
   surfaces: [...],
   ropes: [
-    { id: 'r1', a: 'peg1', b: 'ring', kind: 'rope', cuttable: true },
-    { id: 'r2', a: 'ring', b: 'peg2', kind: 'steel', cuttable: false },
-    { id: 'r3', a: 'peg3', b: 'r1', kind: 'elastic', cuttable: true }
+    { id: 'r1', path: ['peg1', 'ring', 'peg2'], kind: 'rope', cuttable: true },
+    { id: 'r2', path: ['peg3', 'ring', 'peg4'], kind: 'steel', cuttable: false },
+    { id: 'r3', path: ['peg5', 'r1'], kind: 'elastic', cuttable: true }
   ],
   target: { ... },
   parCuts: 2
