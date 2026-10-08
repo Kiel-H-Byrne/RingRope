@@ -1,3 +1,6 @@
-dist
-.env*
 *.zip
+
+dist
+.node_modules
+
+.env*
