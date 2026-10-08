@@ -13,6 +13,7 @@ const ITERATIONS = 8;
 const ROPE_KG_PER_M = 0.3;
 const OUT_OF_BOUNDS_Y = 850;
 const CONE_GUIDE = 14; // 1/s: how fast the cone slides a landing ring onto its axis
+const ROPE_FRICTION = 1.5; // 1/s: how fast rope friction brings a sliding ring to rest relative to the rope
 
 export function dist(a: Vec, b: Vec): number { return Math.hypot(a.x - b.x, a.y - b.y); }
 
@@ -81,8 +82,6 @@ export class SimRope {
     }
   }
 
-  isIntact(index: number): boolean { return index >= 0 && index < this.broken.length && !this.broken[index]; }
-
   /** Unbroken stretches of the rope, as particle chains. */
   get runs(): Particle[][] {
     const out: Particle[][] = [];
@@ -149,7 +148,7 @@ export class SimRope {
 
 /**
  * The ring strung on a rope. Nothing joins the two: the ring is held on the rope's centreline
- * but slides along it freely, and drops off as soon as it passes a free end.
+ * but slides along it freely. Once the rope is cut the ring lets go of it for good.
  */
 class Thread {
   readonly rope: SimRope;
@@ -166,13 +165,28 @@ class Thread {
     }
   }
 
-  /** Unit direction of the rope where the ring is, smoothed over the neighbouring intact segments. */
+  /** Unit direction of the rope where the ring is, smoothed over the neighbouring segments. */
   get tangent(): Vec {
     const { rope, index } = this;
-    const a = rope.particles[rope.isIntact(index - 1) ? index - 1 : index].pos;
-    const b = rope.particles[rope.isIntact(index + 1) ? index + 2 : index + 1].pos;
+    const a = rope.particles[Math.max(index - 1, 0)].pos;
+    const b = rope.particles[Math.min(index + 2, rope.particles.length - 1)].pos;
     const len = Math.hypot(b.x - a.x, b.y - a.y) || 1;
     return { x: (b.x - a.x) / len, y: (b.y - a.y) / len };
+  }
+
+  /**
+   * Rope friction: slows the ring's sliding along the rope, but not its motion together with the rope,
+   * so a ring falling with a cut rope still falls at exactly g.
+   */
+  rub(ring: Ring, amount: number) {
+    const a = this.rope.particles[this.index], b = this.rope.particles[this.index + 1];
+    const s = Math.max(0, Math.min(1, this.project(this.index, ring.pos)));
+    const dx = b.pos.x - a.pos.x, dy = b.pos.y - a.pos.y;
+    const len = Math.hypot(dx, dy) || 1;
+    const tx = dx / len, ty = dy / len;
+    const sliding = (ring.vel.x - (a.vel.x * (1 - s) + b.vel.x * s)) * tx + (ring.vel.y - (a.vel.y * (1 - s) + b.vel.y * s)) * ty;
+    const slowed = sliding * Math.min(1, amount);
+    ring.vel.x -= slowed * tx; ring.vel.y -= slowed * ty;
   }
 
   /** Position of the ring along segment `index`, 0 at its start and 1 at its end. */
@@ -182,28 +196,27 @@ class Thread {
     return ((ring.x - a.x) * vx + (ring.y - a.y) * vy) / (vx * vx + vy * vy || 1);
   }
 
-  /** Pulls the ring (and the rope, by its share of the mass) onto the rope. Returns false once the ring has slid off. */
-  solve(ring: Ring): boolean {
+  /** Pulls the ring (and the rope, by its share of the mass) onto the rope. */
+  solve(ring: Ring) {
     const { rope } = this;
     let t = this.project(this.index, ring.pos);
-    const dir = t > 1 ? 1 : t < 0 ? -1 : 0;
-    if (dir !== 0) {
-      const next = this.index + dir;
-      // Only hop to the neighbour if the ring is actually along it, otherwise it is rounding an outside corner.
-      const nextT = rope.isIntact(next) ? this.project(next, ring.pos) : null;
-      if (nextT !== null && (dir > 0 ? nextT >= 0 : nextT <= 1)) { this.index = next; t = nextT; }
-      else if (nextT === null && rope.particles[dir > 0 ? this.index + 1 : this.index].invMass > 0) return false;
+    // Hop to the neighbouring segment once the ring is along it; otherwise it is rounding an outside corner.
+    if (t > 1 && this.index + 2 < rope.particles.length) {
+      const next = this.project(this.index + 1, ring.pos);
+      if (next >= 0) { this.index++; t = next; }
+    } else if (t < 0 && this.index > 0) {
+      const next = this.project(this.index - 1, ring.pos);
+      if (next <= 1) { this.index--; t = next; }
     }
     const s = Math.max(0, Math.min(1, t));
     const a = rope.particles[this.index], b = rope.particles[this.index + 1];
     const cx = ring.pos.x - (a.pos.x + (b.pos.x - a.pos.x) * s);
     const cy = ring.pos.y - (a.pos.y + (b.pos.y - a.pos.y) * s);
     const w = ring.invMass + (1 - s) * (1 - s) * a.invMass + s * s * b.invMass;
-    if (w === 0) return true;
+    if (w === 0) return;
     ring.pos.x -= cx * ring.invMass / w; ring.pos.y -= cy * ring.invMass / w;
     a.pos.x += cx * (1 - s) * a.invMass / w; a.pos.y += cy * (1 - s) * a.invMass / w;
     b.pos.x += cx * s * b.invMass / w; b.pos.y += cy * s * b.invMass / w;
-    return true;
   }
 }
 
@@ -241,8 +254,18 @@ export class World {
   get settled(): boolean { return this.settleTimer >= this.level.target.settleMs; }
   get outOfBounds(): boolean { return this.ring.pos.y > OUT_OF_BOUNDS_Y; }
 
-  /** Unit direction of the rope the ring is strung on, or null once it is free of every rope. */
-  get ringAxis(): Vec | null { return this.threads.length > 0 ? this.threads[0].tangent : null; }
+  /** Unit direction the ring faces: the average direction of the ropes it is strung on, or null once it is free of all of them. */
+  get ringAxis(): Vec | null {
+    let x = 0, y = 0;
+    for (const thread of this.threads) {
+      const t = thread.tangent;
+      // Orient every rope rightwards so opposite-pointing ropes reinforce rather than cancel.
+      const side = t.x < 0 ? -1 : 1;
+      x += t.x * side; y += t.y * side;
+    }
+    const len = Math.hypot(x, y);
+    return len > 0 ? { x: x / len, y: y / len } : null;
+  }
 
   /** Height the ring comes to rest at on the cone: where the cone is exactly as wide as the ring's opening. */
   get restY(): number {
@@ -257,7 +280,11 @@ export class World {
 
   /** Let the rope take up its load so the level starts at rest rather than sagging on the first frame. */
   private relax() {
-    for (let i = 0; i < 240; i++) this.advance(STEP, 10);
+    // Run (with heavy drag) until the ring has stopped, however far the ropes have to carry it.
+    for (let i = 0, calm = 0; i < 1200 && calm < 60; i++) {
+      this.advance(STEP, 10);
+      calm = Math.hypot(this.ring.vel.x, this.ring.vel.y) < 2 ? calm + 1 : 0;
+    }
     for (const p of this.bodies) { p.vel.x = 0; p.vel.y = 0; }
   }
 
@@ -273,12 +300,13 @@ export class World {
       }
       for (let k = 0; k < ITERATIONS; k++) {
         for (const rope of this.ropes) rope.solve(k % 2 === 1);
-        for (let i = this.threads.length - 1; i >= 0; i--) if (!this.threads[i].solve(this.ring)) this.threads.splice(i, 1);
+        for (const thread of this.threads) thread.solve(this.ring);
       }
       for (const p of this.bodies) {
         p.vel.x = (p.pos.x - p.prev.x) / h * drag;
         p.vel.y = (p.pos.y - p.prev.y) / h * drag;
       }
+      for (const thread of this.threads) thread.rub(this.ring, ROPE_FRICTION * h);
     }
   }
 
@@ -311,6 +339,14 @@ export class World {
     for (const rope of this.ropes) {
       for (const index of rope.crossings(start, end)) { this.sever(rope, index); severed++; }
     }
+    // A blade through the ring crosses every rope in its opening, however the swipe happens to meet each one.
+    if (distToSegment(this.ring.pos, start, end) <= this.ring.radius) {
+      for (const thread of [...this.threads]) {
+        if (!thread.rope.cuttable) continue;
+        this.sever(thread.rope, thread.index);
+        severed++;
+      }
+    }
     if (severed > 0) return severed;
 
     let best: { rope: SimRope; index: number; distance: number } | null = null;
@@ -323,11 +359,9 @@ export class World {
     return 1;
   }
 
-  /** Breaks a segment; a ring strung through it is left with nothing to hang on. */
+  /** Breaks a segment. The ring lets go of that rope entirely, and the cut pieces fall on their own. */
   private sever(rope: SimRope, index: number) {
     rope.sever(index);
-    for (let i = this.threads.length - 1; i >= 0; i--) {
-      if (this.threads[i].rope === rope && this.threads[i].index === index) this.threads.splice(i, 1);
-    }
+    for (let i = this.threads.length - 1; i >= 0; i--) if (this.threads[i].rope === rope) this.threads.splice(i, 1);
   }
 }

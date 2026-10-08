@@ -33,7 +33,8 @@ class Game {
     if (!ctx) throw new Error('Canvas 2D context unavailable');
     this.ctx = ctx;
     this.attachInput();
-    window.addEventListener('resize', () => this.resize());
+    // Re-measure whenever the canvas box changes (window resize, or a longer hint wrapping the footer).
+    new ResizeObserver(() => this.resize()).observe(canvas);
     this.resize();
   }
 
@@ -90,10 +91,10 @@ class Game {
   reset() { this.loadLevel(this.level); }
 
   draw() {
-    const rect = this.canvas.getBoundingClientRect();
-    this.ctx.clearRect(0, 0, rect.width, rect.height);
+    const width = this.canvas.width / this.dpr, height = this.canvas.height / this.dpr;
+    this.ctx.clearRect(0, 0, width, height);
     this.ctx.fillStyle = COLORS.bg;
-    this.ctx.fillRect(0, 0, rect.width, rect.height);
+    this.ctx.fillRect(0, 0, width, height);
 
     this.ctx.save();
     this.ctx.translate(this.offset.x, this.offset.y);
@@ -193,7 +194,7 @@ class Game {
   }
 
   private drawSwipeHint() {
-    if (this.cuts > 0 || this.state !== 'playing') return;
+    if (!this.level.tutorial || this.cuts > 0 || this.state !== 'playing') return;
     const c = this.ctx;
     c.save(); c.globalAlpha = .68; c.strokeStyle = '#ffffff'; c.fillStyle = '#ffffff'; c.lineWidth = 5; c.lineCap = 'round';
     c.beginPath(); c.moveTo(405, 465); c.lineTo(600, 420); c.stroke();
@@ -222,20 +223,20 @@ const app = document.querySelector<HTMLDivElement>('#app')!;
 app.innerHTML = `
   <div class="shell">
     <header class="topbar">
-      <div><div class="eyebrow">ROPE CUT · MVP</div><h1 id="levelName">The First Cut</h1></div>
-      <div class="hud"><span id="tourLabel">TOUR 1</span><span id="cutsLabel">CUTS 0</span><button id="resetBtn" aria-label="Reset level">↻</button></div>
+      <div><div class="eyebrow" id="eyebrow">ROPE CUT</div><h1 id="levelName"></h1></div>
+      <div class="hud"><span id="tourLabel"></span><span id="cutsLabel">CUTS 0</span><button id="resetBtn" aria-label="Reset level">↻</button></div>
     </header>
     <main class="game-wrap">
       <canvas id="game" aria-label="Rope cutting puzzle game"></canvas>
-      <div id="overlay" class="overlay hidden"><div class="card"><div id="overlayTitle" class="overlay-title"></div><div id="overlayText" class="overlay-text"></div><button id="overlayBtn">PLAY AGAIN</button></div></div>
+      <div id="overlay" class="overlay hidden"><div class="card"><div id="overlayTitle" class="overlay-title"></div><div id="overlayText" class="overlay-text"></div><div class="card-actions"><button id="overlayBtn"></button><button id="overlayAlt" class="ghost">RETRY</button></div></div></div>
     </main>
-    <div class="footer"><span id="hintText"></span><span class="par">PAR <b id="parLabel">2</b></span></div>
+    <div class="footer"><span id="hintText"></span><span class="par">PAR <b id="parLabel"></b></span></div>
   </div>`;
 
 const canvas = document.querySelector<HTMLCanvasElement>('#game')!;
 const game = new Game(canvas);
-game.loadLevel(LEVELS[0]);
 
+const eyebrow = document.querySelector('#eyebrow')!;
 const levelName = document.querySelector('#levelName')!;
 const tourLabel = document.querySelector('#tourLabel')!;
 const cutsLabel = document.querySelector('#cutsLabel')!;
@@ -246,8 +247,24 @@ const overlay = document.querySelector<HTMLDivElement>('#overlay')!;
 const overlayTitle = document.querySelector('#overlayTitle')!;
 const overlayText = document.querySelector('#overlayText')!;
 const overlayBtn = document.querySelector<HTMLButtonElement>('#overlayBtn')!;
+const overlayAlt = document.querySelector<HTMLButtonElement>('#overlayAlt')!;
+
+// The URL hash picks the level (#3 is the third level), so any level can be linked to or reloaded.
+let levelIndex = 0;
+function levelFromHash(): number {
+  const n = Number.parseInt(location.hash.slice(1), 10);
+  return Number.isInteger(n) && n >= 1 && n <= LEVELS.length ? n - 1 : 0;
+}
+function openLevel(index: number) {
+  levelIndex = index;
+  game.loadLevel(LEVELS[index]);
+  history.replaceState(null, '', `#${index + 1}`);
+  syncHud();
+}
+window.addEventListener('hashchange', () => { if (levelFromHash() !== levelIndex) openLevel(levelFromHash()); });
 
 function syncHud() {
+  eyebrow.textContent = `ROPE CUT · LEVEL ${levelIndex + 1} / ${LEVELS.length}`;
   levelName.textContent = game.level.name;
   tourLabel.textContent = game.level.tour.toUpperCase();
   cutsLabel.textContent = `CUTS ${game.cuts}`;
@@ -255,20 +272,29 @@ function syncHud() {
   parLabel.textContent = String(game.level.parCuts);
   if (game.state === 'playing') overlay.classList.add('hidden');
 }
+let overlayAction: () => void = () => {};
 function showOverlay() {
   overlay.classList.remove('hidden');
+  overlayAlt.hidden = true;
   if (game.state === 'won') {
-    overlayTitle.textContent = game.cuts <= game.level.parCuts ? 'CLEAN CUT.' : 'LEVEL CLEAR.';
-    overlayText.textContent = `${game.cuts} cut${game.cuts === 1 ? '' : 's'} · ring settled on target`;
-    overlayBtn.textContent = 'RETRY';
+    const last = levelIndex === LEVELS.length - 1;
+    const cuts = `${game.cuts} cut${game.cuts === 1 ? '' : 's'}`;
+    overlayTitle.textContent = last ? 'TOUR COMPLETE.' : game.cuts <= game.level.parCuts ? 'CLEAN CUT.' : 'LEVEL CLEAR.';
+    overlayText.textContent = last ? `${cuts} · all ${LEVELS.length} levels cleared` : `${cuts} · ring settled on target`;
+    overlayBtn.textContent = last ? 'PLAY AGAIN' : 'NEXT LEVEL';
+    overlayAction = () => openLevel(last ? 0 : levelIndex + 1);
+    overlayAlt.hidden = false;
   } else {
     overlayTitle.textContent = 'MISSED.';
     overlayText.textContent = 'The ring fell out of bounds.';
     overlayBtn.textContent = 'TRY AGAIN';
+    overlayAction = () => openLevel(levelIndex);
   }
 }
-resetBtn.addEventListener('click', () => { game.reset(); syncHud(); });
-overlayBtn.addEventListener('click', () => { game.reset(); syncHud(); });
+resetBtn.addEventListener('click', () => openLevel(levelIndex));
+overlayBtn.addEventListener('click', () => overlayAction());
+overlayAlt.addEventListener('click', () => openLevel(levelIndex));
+openLevel(levelFromHash());
 
 // Fixed-step simulation so gravity runs in real time regardless of display refresh rate.
 let last = performance.now();
