@@ -210,7 +210,7 @@ export const LEVELS: LevelDef[] = [
     ropes: [rope('a', 'a1', 'a2'), rope('b', 'b1', 'b2'), rope('c', 'c1', 'c2')],
     ring: ring(500, 340),
     target: cone(250),
-    parCuts: 3,
+    parCuts: 2,
   },
   {
     id: '1-4',
@@ -232,7 +232,7 @@ export const LEVELS: LevelDef[] = [
     ropes: [rope('a', 'a1', 'a2'), rope('b', 'b1', 'b2'), rope('c', 'c1', 'c2'), rope('d', 'd1', 'd2')],
     ring: ring(500, 340),
     target: cone(711),
-    parCuts: 4,
+    parCuts: 3,
   },
   {
     id: '1-5',
@@ -261,8 +261,8 @@ export const LEVELS: LevelDef[] = [
       rope('e', 'e1', 'e2'),
     ],
     ring: ring(500, 345),
-    target: cone(267),
-    parCuts: 5,
+    target: cone(252),
+    parCuts: 3,
   },
 
   // =========================================================================
@@ -337,7 +337,7 @@ export const LEVELS: LevelDef[] = [
     ropes: [rope('a', 'a1', 'a2'), rope('b', 'b1', 'b2'), rope('c', 'c1', 'c2')],
     ring: ring(500, 290),
     target: cone(545),
-    parCuts: 3,
+    parCuts: 2,
   },
   {
     id: '2-4',
@@ -397,7 +397,7 @@ export const LEVELS: LevelDef[] = [
     ],
     ring: ring(500, 290),
     target: cone(340),
-    parCuts: 3,
+    parCuts: 2,
   },
 
   // =========================================================================
@@ -476,7 +476,7 @@ export const LEVELS: LevelDef[] = [
     ],
     ring: ring(500, 315),
     target: cone(405),
-    parCuts: 3,
+    parCuts: 2,
   },
   {
     id: '3-4',
@@ -499,7 +499,7 @@ export const LEVELS: LevelDef[] = [
       rope('hold', 'h1', 'h2'),
     ],
     ring: ring(245, 345),
-    target: cone(635),
+    target: cone(605),
     parCuts: 2,
   },
   {
@@ -719,7 +719,7 @@ export const LEVELS: LevelDef[] = [
     tip: 'Cut the white latch to let the moving elastic carry the ring over the wall, then snip the elastic above the cone.',
     pegs: [
       peg('el1', 595, 130),
-      peg('piston', 875, 145, { dx: 65, dy: -45, period: 3.8, phase: 0 }),
+      peg('piston', 875, 145, { dx: 48, dy: -35, period: 5.0, phase: 0 }),
       peg('a1', 120, 430),
       peg('a2', 410, 515),
     ],
@@ -753,7 +753,7 @@ export const LEVELS: LevelDef[] = [
     ],
     ropes: [tether('craneLine', 'crane', 'rope')],
     ring: ring(210, 265),
-    target: cone(755),
+    target: cone(715),
     parCuts: 1,
   },
 ];

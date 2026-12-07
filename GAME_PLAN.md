@@ -26,10 +26,14 @@ The interesting decision is not the swipe mechanic itself; it is identifying the
 ### Tour 5 · Machines (5-1 to 5-5)
 - Kinematic animated pegs (moving cranes & pistons), sliding shutter gates, and gliding cone targets riding on visible track rails.
 
-### Product & Polish Layer
+### Product & Polish Layer ("Catch Your Ring!")
+- Tight, physically honest target catch window (`~31.6 px` base vs old `67.8 px`, scaled by equipped catcher).
+- **14 Upgradeable Ring Tiers** (`Plain Wood` → `Silicone` → `Vulcanized Rubber` → `Copper` → `Brass` → `Sterling Silver` → `14K Gold` → `Rose Gold` → `White Gold` → `24K Pure Gold` → `Platinum` → `Solitaire Diamond` → `Emerald Halo` → `Imperial Crown Multi-Stone`), each with bespoke Canvas 2D shaders/gemstones and Ring payout bonuses (`+0%` to `+140%`).
+- **7 Customizable Catchers**: `Classic Cone`, `Wide Cone` (easier, -15% Rings), `Slim Spire` (harder, +40% Rings), `Ring Finger` (skin-tone + custom color picker), `Brass Hook`, `Golf Club`, and `Big Toe` (skin-tone + custom color picker).
+- **Rings & Gems Economy**: Earn Rings (`🪙`) on every clear/replay; earn **+1 Gem (`💎`)** per 3-star level + **+1 bonus Gem** for perfecting all 5 levels in a Tour (**6 Gems per perfected Tour**); convert Gems to Rings or claim demo storefront packs in the 3-tab Boutique (`S`).
 - Live blade aiming trail with exact cut-intersection preview rings, steel X-markers, and multi-cut (`×2`/`×3`) badges.
 - Simulation event system (`ropeCut`, `steelClank`, `elasticSnap`, `vineHarden`, `surfaceHit`, `ringLanded`, `targetSettled`) driving procedural Web Audio foley, mobile haptics, and particle/confetti FX.
-- 3-medal scoring (`<= par` = 3 ★, `par + 1` = 2 ★, cleared = 1 ★), localStorage persistence, win streaks, stuck-ring nudge, progressive tips after 2 retries, keyboard shortcuts, and a 5-Tour Level Selector modal.
+- 3-medal scoring (`<= par` = 3 ★, `par + 1` = 2 ★, cleared = 1 ★), localStorage persistence, win streaks, stuck-ring nudge, progressive tips after 2 retries, keyboard shortcuts (`R`, `S`, `L`, `M`), and a 5-Tour Level Selector modal.
 - URL routing supports `#n` (1–25) or `#tour-level` (e.g. `#3-2`).
 
 ### The central puzzle

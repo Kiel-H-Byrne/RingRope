@@ -1,1 +1,1 @@
-{"root":["./src/audio.ts","./src/fx.ts","./src/levels.ts","./src/main.ts","./src/sim.ts","./src/storage.ts","./src/types.ts"],"version":"5.9.3"}
+{"root":["./src/audio.ts","./src/catalog.ts","./src/config.ts","./src/fx.ts","./src/levels.ts","./src/main.ts","./src/renderers.ts","./src/sim.ts","./src/storage.ts","./src/types.ts"],"version":"5.9.3"}

@@ -479,15 +479,23 @@ export class World {
 
   time = 0;
   settleTimer = 0;
-  /** True on steps where the ring is resting on the cone. */
+  /** Multiplier on horizontal target catch tolerance (e.g. Wide Cone > 1, Slim Cone < 1). */
+  catchScale = 1;
+  /** Optional vertical shift to restY for custom catcher shapes (finger, hook, etc.). */
+  restOffsetY = 0;
+  /** True on steps where the ring is resting on the target. */
   landed = false;
+  /** Horizontal offset (px) from the target center when the ring first entered the catch zone. */
+  landingErrorPx: number | null = null;
   private wasLanded = false;
   private settledEmitted = false;
   hasCut = false;
   calmTime = 0;
 
-  constructor(level: LevelDef) {
+  constructor(level: LevelDef, opts?: { catchScale?: number; restOffsetY?: number }) {
     this.level = level;
+    this.catchScale = opts?.catchScale ?? 1;
+    this.restOffsetY = opts?.restOffsetY ?? 0;
     this.ring = new Ring(level.ring);
     this.surfaces = level.surfaces ?? [];
     this.pegMap = new Map(level.pegs.map((p) => [p.id, { x: p.x, y: p.y, motion: p.motion }]));
@@ -603,11 +611,11 @@ export class World {
     return len > 0 ? { x: x / len, y: y / len } : null;
   }
 
-  /** Height the ring comes to rest at on the cone: where the cone is exactly as wide as the ring's opening. */
+  /** Height the ring comes to rest at on the target: where the cone/shaft is as wide as the ring's opening. */
   get restY(): number {
     const { target } = this.level;
     const pos = this.targetState().pos;
-    return pos.y - target.height * (1 - this.ring.hole / target.radius);
+    return pos.y - target.height * (1 - this.ring.hole / target.radius) + this.restOffsetY;
   }
 
   step(dt: number) {
@@ -976,16 +984,39 @@ export class World {
     const tState = this.targetState();
     const ring = this.ring;
     const restY = this.restY;
-    const catchRadius = target.radius + ring.radius * 0.9;
+    const apexY = tState.pos.y - target.height;
+
+    // Tight, honest catch window around the target tip (~31.6 px base vs old 67.8 px):
+    // a ring falling a full ring-width away from the tip will cleanly miss.
+    const baseHoriz = ring.hole * 1.45 + 7;
+    const horizTol = baseHoriz * this.catchScale + (this.wasLanded ? 12 : 0);
+    const dx = Math.abs(ring.pos.x - tState.pos.x);
     const caught =
       ring.vel.y - tState.vel.y >= -80 &&
-      dist(ring.pos, { x: tState.pos.x, y: restY }) <= catchRadius;
+      dx <= horizTol &&
+      ring.pos.y >= apexY - 12 &&
+      ring.pos.y <= restY + 36;
 
     this.landed = false;
     if (!caught) {
       this.settleTimer = 0;
       this.wasLanded = false;
+      // Only clear recorded entry precision if the ring actually left the target area
+      // (not during the tiny -0.12 micro-bounce right on landing).
+      if (dx > horizTol + 24 || ring.pos.y < apexY - 28 || ring.pos.y > restY + 48) {
+        this.landingErrorPx = null;
+      }
       return;
+    }
+
+    // Record exact bullseye accuracy on initial catch entry before CONE_GUIDE centers the ring.
+    if (this.landingErrorPx === null) {
+      const relVx = ring.vel.x - tState.vel.x;
+      const relVy = Math.max(120, ring.vel.y - tState.vel.y);
+      const tToRest = Math.max(0, (restY - ring.pos.y) / relVy);
+      const projectedX = ring.pos.x + relVx * tToRest;
+      const projErr = Math.abs(projectedX - tState.pos.x);
+      this.landingErrorPx = Math.min(dx, projErr);
     }
 
     // The cone guides the ring onto its axis and carries it smoothly if the cone is moving.
