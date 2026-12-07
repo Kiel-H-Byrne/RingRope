@@ -1,33 +1,36 @@
-# Rope Cut — MVP
+# Rope Cut
 
-A mobile-first physics puzzle prototype in TypeScript with zero runtime dependencies.
+A mobile-first physics puzzle game in TypeScript with zero runtime dependencies — 25 handcrafted levels across 5 mechanical tours.
 
 ## Gameplay
-- A brass ring hangs on ropes strung between fixed pegs. Tour 1 has five levels, and level N has N ropes, each laid through the ring at a different angle.
-- The ring is strung on every rope, not fixed to any of them: it slides freely along them under real gravity (9.8 m/s², at 100 px = 1 m).
-- The player can only interact by swiping. A swipe cuts every rope span it crosses, and a swipe through the ring cuts every rope strung through it. One swipe is one cut.
-- Cutting a rope lets the ring go of it for good. The ring then slides to the lowest point of whatever ropes are left and settles there; cut the last rope and it drops straight down from that spot.
-- So the puzzle is *which rope to leave for last*: the ring must end up above the cone. Let it settle (about 3 seconds) before the final cut.
-- The ring must drop around the cone target, wedge where the cone is as wide as its opening, and remain settled for 1 second.
-- The scene is drawn as if seen from slightly above: the ring is a tilted 3D ring (far half behind, near half in front) so ropes and the cone visibly pass through it.
-- HUD shows the level, cuts so far, and the par (one cut per rope). Finishing a level offers the next one; `#3` in the URL opens level 3.
+- A brass ring hangs on ropes strung between pegs under real gravity (9.8 m/s², at 100 px = 1 m).
+- Swipe across any cuttable strand to sever it. One swipe is one cut, however many spans it crosses; aiming shows live intersection markers (and `×2`/`×3` multi-cut badges).
+- Drop the ring around the cone target and let it settle for 1 second (watch the emerald settle ring fill around the cone).
+- Earn up to **3 medals** per level (3 ★ at or under par, 2 ★ at par + 1, 1 ★ for clearing), track streaks, and browse all 5 tours in the Levels drawer (`L`).
+
+## The 5 Tours (25 Levels)
+1. **Tour 1 · Gravity Basics (`1-1` to `1-5`)**: Standard ropes, sag, sliding equilibrium, and minimal cuts.
+2. **Tour 2 · Obstacles (`2-1` to `2-5`)**: Angled wooden ramps, bouncy amber bumpers, metal barriers, and uncuttable steel cables (both zip-lines and deflectors).
+3. **Tour 3 · Elasticity (`3-1` to `3-5`)**: Pre-tensioned violet elastic cords that store energy and slingshot the ring across gaps and over walls.
+4. **Tour 4 · Living Systems (`4-1` to `4-5`)**: Supple leafy vines whose anchored spans freeze into solid organic bridges/chutes the moment they are cut.
+5. **Tour 5 · Machines (`5-1` to `5-5`)**: Motorized crane pegs, sliding mechanical shutters, gliding target cones, and clockwork contraptions.
+
+## Controls & Shortcuts
+- **Swipe / Drag**: Aim blade and cut on release.
+- **`R`**: Instant retry.
+- **`L`**: Open/close Tours & Levels drawer.
+- **`M`**: Mute/unmute procedural Web Audio foley.
+- **`Enter` / `Space`**: Advance or retry on completion/miss overlay.
+- **URL Hash**: `#1`..`#25` or `#3-2` opens that level directly.
 
 ## Architecture
-- `levels.ts`: the five Tour 1 levels. `LevelDef` is data-first so tours and levels can be added without changing the renderer. A rope is a `path` of peg ids; `'ring'` lays the rope through the ring at that point.
-- `sim.ts`: DOM-free simulation, stepped at a fixed 120 Hz.
-  - `SimRope` owns rope particles, constraints, and cut detection.
-  - `Thread` holds the ring on an intact rope's centreline while letting it slide along it, with a little rope friction so it settles.
-  - `World` owns the ring, gravity integration, and the target/settle logic.
-- `main.ts`: `Game` owns orchestration, input, win/loss state, and rendering; the bottom of the file is the HUD and level progression.
-
-## Extension path
-1. **Steel:** `cuttable: false`, rigid constraints.
-2. **Vine:** low-gravity / shape-retaining behavior and persistent post-cut geometry.
-3. **Elastic:** dynamic rest length + tension propagation.
-4. **Rope-to-rope:** shared anchors / collision constraints.
-5. **Moving pegs:** animated or kinematic peg bodies.
-6. **Angles / walls:** arbitrary peg coordinates and static collision surfaces.
-7. **Tours:** data-driven level arrays with unlock progression and medal scoring.
+- `src/types.ts`: Declarative level schema (`LevelDef`, `PegDef`, `SurfaceDef`, `RopeDef`, `MotionDef`, `WorldEvent`).
+- `src/levels.ts`: All 25 levels across the 5 Tours with progressive hints and tips.
+- `src/sim.ts`: DOM-free fixed-timestep (120 Hz, 4 substeps) PBD + Hookean elastic simulation engine, collisions, event stream, and non-mutating swipe preview.
+- `src/audio.ts`: Zero-dependency Web Audio procedural foley synthesizer + mobile haptics.
+- `src/fx.ts`: Particle sparks, glowing slash trails, leaf bursts, impact shockwaves, confetti, and micro screen-shake.
+- `src/storage.ts`: LocalStorage persistence for medals, best cuts, unlocks, streak, and mute state.
+- `src/main.ts`: Canvas 2D renderer, input handling, HUD, overlays, and Tour/Level selector modal.
 
 ## Run
 
@@ -36,4 +39,8 @@ npm install
 npm run dev
 ```
 
-Then open the Vite development URL on desktop or a phone.
+Build for production:
+
+```bash
+npm run build
+```
