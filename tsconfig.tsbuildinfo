@@ -1,1 +1,1 @@
-{"root":["./src/audio.ts","./src/catalog.ts","./src/config.ts","./src/fx.ts","./src/levels.ts","./src/main.ts","./src/renderers.ts","./src/sim.ts","./src/storage.ts","./src/types.ts"],"version":"5.9.3"}
+{"root":["./src/analytics.ts","./src/audio.ts","./src/catalog.ts","./src/cloud.ts","./src/config.ts","./src/fx.ts","./src/levels.ts","./src/main.ts","./src/renderers.ts","./src/sim.ts","./src/storage.ts","./src/types.ts","./api/_catalog.ts","./api/_clients.ts","./api/checkout-status.ts","./api/create-checkout-session.ts","./api/stripe-webhook.ts"],"version":"5.9.3"}

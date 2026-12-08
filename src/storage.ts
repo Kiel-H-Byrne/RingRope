@@ -414,3 +414,95 @@ export function getTourMedals(
 export function isLevelUnlocked(save: SaveState, index: number): boolean {
   return (isAdmin && save.unlockAll) || index <= save.unlockedUpTo;
 }
+
+/**
+ * Conflict-free merge between a local browser save and a remote Supabase cloud save.
+ * Preserves best stars/cuts, union of unlocked items/gems, and highest currency balance
+ * (or prefers `preferRemoteBalances` right after a server-side Stripe webhook credit).
+ */
+export function mergeSaves(local: SaveState, remote: Partial<SaveState>, preferRemoteBalances = false): SaveState {
+  const validLevelIds = new Set(LEVELS.map((l) => l.id));
+  const mergedRecords: Record<string, LevelRecord> = { ...local.records };
+
+  if (remote.records && typeof remote.records === 'object') {
+    for (const [id, rRec] of Object.entries(remote.records)) {
+      if (!validLevelIds.has(id) || !rRec) continue;
+      const lRec = mergedRecords[id];
+      if (!lRec) {
+        mergedRecords[id] = {
+          medals: Math.max(1, Math.min(3, Math.round(Number(rRec.medals) || 1))),
+          bestCuts: Math.max(1, Math.round(Number(rRec.bestCuts) || 1)),
+          underParClaimed: Boolean(rRec.underParClaimed),
+        };
+      } else {
+        mergedRecords[id] = {
+          medals: Math.max(lRec.medals, Math.min(3, Math.round(Number(rRec.medals) || 1))),
+          bestCuts: Math.min(lRec.bestCuts, Math.max(1, Math.round(Number(rRec.bestCuts) || lRec.bestCuts))),
+          underParClaimed: Boolean(lRec.underParClaimed || rRec.underParClaimed),
+        };
+      }
+    }
+  }
+
+  const ownedRings = [...new Set([...local.ownedRings, ...(Array.isArray(remote.ownedRings) ? remote.ownedRings : [])])];
+  if (!ownedRings.includes('wood')) ownedRings.unshift('wood');
+
+  const ownedCatchers = [
+    ...new Set([
+      ...local.ownedCatchers,
+      ...((Array.isArray(remote.ownedCatchers) ? remote.ownedCatchers : []) as CatcherId[]),
+    ]),
+  ];
+  if (!ownedCatchers.includes('cone')) ownedCatchers.unshift('cone');
+
+  const gemmedLevels = [
+    ...new Set([
+      ...local.gemmedLevels,
+      ...(Array.isArray(remote.gemmedLevels) ? remote.gemmedLevels.filter((id) => validLevelIds.has(id)) : []),
+    ]),
+  ];
+  const perfectedTours = [
+    ...new Set([
+      ...local.perfectedTours,
+      ...(Array.isArray(remote.perfectedTours) ? remote.perfectedTours : []),
+    ]),
+  ];
+
+  const remoteRings = typeof remote.rings === 'number' ? Math.max(0, Math.round(remote.rings)) : local.rings;
+  const remoteGems = typeof remote.gems === 'number' ? Math.max(0, Math.round(remote.gems)) : local.gems;
+
+  const merged: SaveState = {
+    ...local,
+    records: mergedRecords,
+    unlockedUpTo: Math.max(
+      local.unlockedUpTo,
+      typeof remote.unlockedUpTo === 'number'
+        ? Math.max(0, Math.min(LEVELS.length - 1, Math.floor(remote.unlockedUpTo)))
+        : 0,
+    ),
+    rings: preferRemoteBalances ? remoteRings : Math.max(local.rings, remoteRings),
+    gems: preferRemoteBalances ? remoteGems : Math.max(local.gems, remoteGems),
+    gemmedLevels,
+    perfectedTours,
+    ownedRings,
+    equippedRing: ownedRings.includes(local.equippedRing)
+      ? local.equippedRing
+      : typeof remote.equippedRing === 'string' && ownedRings.includes(remote.equippedRing)
+        ? remote.equippedRing
+        : 'wood',
+    ownedCatchers,
+    equippedCatcher: ownedCatchers.includes(local.equippedCatcher)
+      ? local.equippedCatcher
+      : typeof remote.equippedCatcher === 'string' && ownedCatchers.includes(remote.equippedCatcher as CatcherId)
+        ? (remote.equippedCatcher as CatcherId)
+        : 'cone',
+    skinColor:
+      typeof local.skinColor === 'string' && /^#[0-9a-fA-F]{6}$/.test(local.skinColor)
+        ? local.skinColor
+        : typeof remote.skinColor === 'string' && /^#[0-9a-fA-F]{6}$/.test(remote.skinColor)
+          ? remote.skinColor
+          : '#f3c4a0',
+  };
+
+  return merged;
+}

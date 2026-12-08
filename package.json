@@ -9,7 +9,12 @@
     "preview": "vite preview"
   },
   "devDependencies": {
+    "@vercel/node": "^37.0.0",
     "typescript": "^5.9.2",
     "vite": "^7.1.9"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.120.0",
+    "stripe": "^23.2.0"
   }
 }
