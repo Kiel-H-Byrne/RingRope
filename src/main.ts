@@ -9,7 +9,7 @@ import {
   getRingItem,
 } from './catalog';
 import type { CatcherId, RingCategory } from './catalog';
-import { isAdmin } from './config';
+import { isAdmin, isProd } from './config';
 import { FxLayer } from './fx';
 import { LEVELS, TOURS } from './levels';
 import type { LevelDef, MotionDef, PegDef } from './levels';
@@ -1700,3 +1700,12 @@ function frame(now: number) {
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
+
+// Register offline-capable PWA Service Worker in production builds.
+if (isProd && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    void navigator.serviceWorker.register('/sw.js').catch(() => {
+      // Ignore registration failures in restricted environments.
+    });
+  });
+}
