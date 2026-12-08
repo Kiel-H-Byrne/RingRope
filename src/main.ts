@@ -4,12 +4,11 @@ import {
   CATCHER_CATALOG,
   GEM_EXCHANGES,
   RING_CATALOG,
-  SKIN_TONES,
   STORE_PACKS,
   getCatcherItem,
   getRingItem,
 } from './catalog';
-import type { RingCategory } from './catalog';
+import type { CatcherId, RingCategory } from './catalog';
 import { isAdmin } from './config';
 import { FxLayer } from './fx';
 import { LEVELS, TOURS } from './levels';
@@ -69,6 +68,10 @@ class Game {
   fx = new FxLayer();
   cuts = 0;
   state: 'playing' | 'won' | 'lost' = 'playing';
+  /** Locked equipment snapshot taken at level start (prevents mid-fall swap exploits). */
+  runRingId = 'wood';
+  runCatcherId: CatcherId = 'cone';
+  paused = false;
   ringAngle = FLAT_RING;
   pointer: Vec | null = null;
   dragStart: Vec | null = null;
@@ -79,7 +82,7 @@ class Game {
   private trail: Vec[] = [];
   private steelFlash = new Map<string, number>();
 
-  onWin?: (cuts: number, landingErrorPx: number) => void;
+  onWin?: (cuts: number, landingErrorPx: number, runRingId: string, runCatcherId: CatcherId) => void;
   onLose?: () => void;
 
   constructor(canvas: HTMLCanvasElement, save: SaveState) {
@@ -95,7 +98,9 @@ class Game {
 
   loadLevel(level: LevelDef) {
     this.level = structuredClone(level);
-    const catcher = getCatcherItem(this.save.equippedCatcher);
+    this.runRingId = this.save.equippedRing;
+    this.runCatcherId = this.save.equippedCatcher;
+    const catcher = getCatcherItem(this.runCatcherId);
     this.world = new World(this.level, {
       catchScale: catcher.catchScale,
       restOffsetY: catcher.restOffsetY,
@@ -110,11 +115,15 @@ class Game {
     this.pointer = null;
   }
 
-  /** Updates catch physics live if the player swaps catchers mid-level. */
-  syncCatcherPhysics() {
-    const catcher = getCatcherItem(this.save.equippedCatcher);
+  /** Updates catch physics if the player swaps catchers before their first cut; otherwise requires fresh run. */
+  syncCatcherPhysics(): boolean {
+    if (this.cuts > 0 && this.state === 'playing') return false;
+    this.runCatcherId = this.save.equippedCatcher;
+    this.runRingId = this.save.equippedRing;
+    const catcher = getCatcherItem(this.runCatcherId);
     this.world.catchScale = catcher.catchScale;
     this.world.restOffsetY = catcher.restOffsetY;
+    return true;
   }
 
   private ringAngleGoal(): number {
@@ -143,6 +152,7 @@ class Game {
   }
 
   update(dt: number) {
+    if (this.paused) return;
     this.elapsed += dt;
     this.fx.update(dt);
     for (const [id, left] of this.steelFlash) {
@@ -235,7 +245,7 @@ class Game {
     if (this.state !== 'playing') return;
     this.state = 'won';
     this.world.ring.vel = { x: 0, y: 0 };
-    this.onWin?.(this.cuts, this.world.landingErrorPx ?? 0);
+    this.onWin?.(this.cuts, this.world.landingErrorPx ?? 0, this.runRingId, this.runCatcherId);
   }
 
   lose() {
@@ -788,48 +798,6 @@ app.innerHTML = `
           </div>
         </div>
       </div>
-
-      <div id="levelsModal" class="overlay hidden" role="dialog" aria-modal="true" aria-label="Select tour and level">
-        <div class="modal-card">
-          <div class="modal-head">
-            <div>
-              <h2>Tours &amp; Levels</h2>
-              <div class="modal-sub" id="modalSub"></div>
-            </div>
-            <div class="modal-head-actions">
-              <label class="unlock-toggle" id="unlockAllWrap"${isAdmin ? '' : ' hidden'}>
-                <input type="checkbox" id="unlockAllToggle" />
-                <span>Unlock all (DEV)</span>
-              </label>
-              <button class="hud-btn icon-only" id="closeModalBtn" aria-label="Close">✕</button>
-            </div>
-          </div>
-          <div class="tours-scroll" id="toursScroll"></div>
-        </div>
-      </div>
-
-      <div id="shopModal" class="overlay hidden" role="dialog" aria-modal="true" aria-label="Ring and Catcher Boutique">
-        <div class="modal-card">
-          <div class="modal-head">
-            <div>
-              <h2>Catch Your Ring! Boutique</h2>
-              <div class="modal-sub" id="shopSub"></div>
-            </div>
-            <div class="modal-head-actions">
-              <span class="hud-pill rings-pill" id="shopRingsBadge">🪙 0</span>
-              <span class="hud-pill gems-pill" id="shopGemsBadge">💎 0</span>
-              <button class="hud-btn icon-only" id="closeShopBtn" aria-label="Close">✕</button>
-            </div>
-          </div>
-          <div class="shop-tabs">
-            <button class="shop-tab active" data-tab="rings">💍 RINGS (14)</button>
-            <button class="shop-tab" data-tab="catchers">☝️ CATCHERS (7)</button>
-            <button class="shop-tab" data-tab="bank">💎 GET RINGS</button>
-          </div>
-          <div id="shopToast" class="shop-toast"></div>
-          <div class="shop-body" id="shopBody"></div>
-        </div>
-      </div>
     </main>
     <div class="footer">
       <div class="hint-area">
@@ -840,6 +808,48 @@ app.innerHTML = `
         <button class="nav-btn" id="prevBtn" aria-label="Previous level" title="Previous level">‹</button>
         <button class="nav-btn" id="nextBtn" aria-label="Next level" title="Next level">›</button>
         <span class="par">PAR <b id="parLabel"></b></span>
+      </div>
+    </div>
+
+    <div id="levelsModal" class="overlay modal-overlay hidden" role="dialog" aria-modal="true" aria-label="Select tour and level">
+      <div class="modal-card">
+        <div class="modal-head">
+          <div>
+            <h2>Tours &amp; Levels</h2>
+            <div class="modal-sub" id="modalSub"></div>
+          </div>
+          <div class="modal-head-actions">
+            <label class="unlock-toggle" id="unlockAllWrap"${isAdmin ? '' : ' hidden'}>
+              <input type="checkbox" id="unlockAllToggle" />
+              <span>Unlock all (DEV)</span>
+            </label>
+            <button class="hud-btn icon-only" id="closeModalBtn" aria-label="Close">✕</button>
+          </div>
+        </div>
+        <div class="tours-scroll" id="toursScroll"></div>
+      </div>
+    </div>
+
+    <div id="shopModal" class="overlay modal-overlay hidden" role="dialog" aria-modal="true" aria-label="Ring and Catcher Boutique">
+      <div class="modal-card">
+        <div class="modal-head">
+          <div>
+            <h2>Catch Your Ring! Boutique</h2>
+            <div class="modal-sub" id="shopSub"></div>
+          </div>
+          <div class="modal-head-actions">
+            <span class="hud-pill rings-pill" id="shopRingsBadge">🪙 0</span>
+            <span class="hud-pill gems-pill" id="shopGemsBadge">💎 0</span>
+            <button class="hud-btn icon-only" id="closeShopBtn" aria-label="Close">✕</button>
+          </div>
+        </div>
+        <div class="shop-tabs">
+          <button class="shop-tab active" data-tab="rings">💍 RINGS (14)</button>
+          <button class="shop-tab" data-tab="catchers">☝️ CATCHERS (7)</button>
+          <button class="shop-tab" data-tab="bank">💎 GET RINGS</button>
+        </div>
+        <div id="shopToast" class="shop-toast"></div>
+        <div class="shop-body" id="shopBody"></div>
       </div>
     </div>
   </div>`;
@@ -899,6 +909,7 @@ let attemptsOnLevel = 0;
 let showingTip = false;
 let overlayAction: () => void = () => {};
 let activeShopTab: 'rings' | 'catchers' | 'bank' = 'rings';
+let highlightColorCatcherId: string | null = null;
 
 function hasAffordableUpgrade(): boolean {
   const canBuyRing = RING_CATALOG.some((r) => !save.ownedRings.includes(r.id) && save.rings >= r.price);
@@ -982,9 +993,19 @@ function syncHud() {
   resetBtn.classList.toggle('pulse', stuck);
 }
 
-function showWinOverlay(cuts: number, landingErrorPx: number) {
+function showWinOverlay(cuts: number, landingErrorPx: number, runRingId: string, runCatcherId: CatcherId) {
   const lvl = game.level;
-  const reward = recordLevelWin(save, lvl.id, lvl.tourId, levelIndex, cuts, lvl.parCuts, landingErrorPx);
+  const reward = recordLevelWin(
+    save,
+    lvl.id,
+    lvl.tourId,
+    levelIndex,
+    cuts,
+    lvl.parCuts,
+    landingErrorPx,
+    runRingId,
+    runCatcherId,
+  );
   sound.playWin(reward.medals);
 
   const isLastOverall = levelIndex === LEVELS.length - 1;
@@ -1003,12 +1024,15 @@ function showWinOverlay(cuts: number, landingErrorPx: number) {
   if (reward.gemsFromTourPerfect > 0) {
     overlayBadge.hidden = false;
     overlayBadge.textContent = `TOUR ${lvl.tourId} PERFECT · 6/6 GEMS!`;
-  } else if (reward.medals === 3 && cuts < lvl.parCuts) {
+  } else if (reward.medals === 3 && cuts < lvl.parCuts && reward.underParBonus > 0) {
     overlayBadge.hidden = false;
     overlayBadge.textContent = 'UNDER PAR BULLSEYE ★';
   } else if (reward.isNewBest) {
     overlayBadge.hidden = false;
     overlayBadge.textContent = 'NEW BEST';
+  } else if (reward.prevMedals >= 3) {
+    overlayBadge.hidden = false;
+    overlayBadge.textContent = 'ALREADY PERFECTED';
   } else if (save.streak >= 3) {
     overlayBadge.hidden = false;
     overlayBadge.textContent = `${save.streak} IN A ROW`;
@@ -1019,10 +1043,17 @@ function showWinOverlay(cuts: number, landingErrorPx: number) {
   // Reward & accuracy breakdown pills
   const { precisionLabel, precisionPct, cutPenalty, precisionPenalty } = reward.starEval;
   const precClass = precisionPenalty === 0 ? 'perfect' : precisionPenalty === 1 ? '' : 'warn';
-  const chips: string[] = [
-    `<span class="reward-chip">+${reward.ringsEarned.toLocaleString()} 🪙 Rings</span>`,
-    `<span class="reward-chip ${precClass}">${precisionLabel} · ${precisionPct}%</span>`,
-  ];
+  const chips: string[] = [];
+  if (reward.ringsEarned > 0) {
+    chips.push(`<span class="reward-chip">+${reward.ringsEarned.toLocaleString()} 🪙 Rings</span>`);
+  } else if (reward.totalGemsEarned === 0) {
+    if (reward.prevMedals >= 3) {
+      chips.push(`<span class="reward-chip">0 🪙 · Already 3 ★</span>`);
+    } else {
+      chips.push(`<span class="reward-chip">0 🪙 · Hit 3 ★ to earn 💎</span>`);
+    }
+  }
+  chips.push(`<span class="reward-chip ${precClass}">${precisionLabel} · ${precisionPct}%</span>`);
   if (reward.gemsFromStars > 0) {
     chips.push(`<span class="reward-chip gem">+1 💎 3-Star Gem</span>`);
   }
@@ -1040,7 +1071,7 @@ function showWinOverlay(cuts: number, landingErrorPx: number) {
         : cutPenalty > 0
           ? `Cut in ${lvl.parCuts} or fewer swipes (multi-cut!) for 3 ★`
           : 'Land closer to the bullseye tip for 3 ★ + 💎'
-      : `${getRingItem(save.equippedRing).name} · ${getCatcherItem(save.equippedCatcher).name}`;
+      : `${getRingItem(runRingId).name} · ${getCatcherItem(runCatcherId).name}`;
 
   if (isLastOverall) {
     overlayTitle.textContent = 'ALL TOURS MASTERED!';
@@ -1231,6 +1262,7 @@ function renderShopModal() {
           btn.addEventListener('click', () => {
             sound.playUiClick();
             buyOrEquipRing(save, item.id);
+            game.syncCatcherPhysics();
             setShopMessage(`Equipped ${item.name}!`);
             renderShopModal();
             syncHud();
@@ -1249,6 +1281,7 @@ function renderShopModal() {
             const res = buyOrEquipRing(save, item.id);
             if (res.ok) {
               sound.playBuy();
+              game.syncCatcherPhysics();
               setShopMessage(`Unlocked & equipped ${item.name}!`);
               renderShopModal();
               syncHud();
@@ -1262,42 +1295,15 @@ function renderShopModal() {
       shopBody.appendChild(group);
     }
   } else if (activeShopTab === 'catchers') {
-    // Skin-tone & custom color picker bar for Finger & Big Toe!
-    const pickerBar = document.createElement('div');
-    pickerBar.className = 'color-picker-bar';
-    const label = document.createElement('div');
-    label.className = 'color-picker-label';
-    label.textContent = 'Finger & Big Toe Color:';
-    pickerBar.appendChild(label);
+    const previewSlots: { id: 'finger' | 'big_toe'; wrap: HTMLElement }[] = [];
 
-    const swatches = document.createElement('div');
-    swatches.className = 'swatches';
-    for (const tone of SKIN_TONES) {
-      const sw = document.createElement('button');
-      sw.className = `swatch${save.skinColor.toLowerCase() === tone.hex.toLowerCase() ? ' active' : ''}`;
-      sw.style.background = tone.hex;
-      sw.title = tone.name;
-      sw.setAttribute('aria-label', tone.name);
-      sw.addEventListener('click', () => {
-        sound.playUiClick();
-        setSkinColor(save, tone.hex);
-        setShopMessage(`Color set to ${tone.name}`);
-        renderShopModal();
-      });
-      swatches.appendChild(sw);
-    }
-
-    const customWrap = document.createElement('label');
-    customWrap.className = 'custom-color-wrap';
-    customWrap.innerHTML = `<span>Custom</span><input type="color" value="${save.skinColor}" aria-label="Custom color picker" />`;
-    const colorInput = customWrap.querySelector<HTMLInputElement>('input')!;
-    colorInput.addEventListener('input', () => {
-      setSkinColor(save, colorInput.value);
-      renderShopModal();
-    });
-    swatches.appendChild(customWrap);
-    pickerBar.appendChild(swatches);
-    shopBody.appendChild(pickerBar);
+    const refreshSkinPreviewsInPlace = (hex: string) => {
+      setSkinColor(save, hex);
+      for (const slot of previewSlots) {
+        slot.wrap.innerHTML = '';
+        slot.wrap.appendChild(createCatcherPreview(slot.id, hex));
+      }
+    };
 
     const grid = document.createElement('div');
     grid.className = 'shop-grid';
@@ -1305,6 +1311,7 @@ function renderShopModal() {
       const owned = save.ownedCatchers.includes(item.id);
       const equipped = save.equippedCatcher === item.id;
       const canAfford = save.rings >= item.price;
+      const justPicked = highlightColorCatcherId === item.id;
 
       const card = document.createElement('div');
       card.className = `shop-card${equipped ? ' equipped' : ''}`;
@@ -1312,6 +1319,9 @@ function renderShopModal() {
       const previewWrap = document.createElement('div');
       previewWrap.className = 'shop-card-preview';
       previewWrap.appendChild(createCatcherPreview(item.id, save.skinColor));
+      if (item.id === 'finger' || item.id === 'big_toe') {
+        previewSlots.push({ id: item.id, wrap: previewWrap });
+      }
       card.appendChild(previewWrap);
 
       const info = document.createElement('div');
@@ -1324,18 +1334,53 @@ function renderShopModal() {
       `;
       card.appendChild(info);
 
+      // Offer the full-spectrum color selector directly inside the selected Hand / Foot card
+      if (equipped && item.supportsColorPicker) {
+        const colorRow = document.createElement('label');
+        colorRow.className = `card-color-row${justPicked ? ' highlight' : ''}`;
+        colorRow.innerHTML = `
+          <span class="card-color-text">Choose Color</span>
+          <input type="color" value="${save.skinColor}" aria-label="Choose ${item.name} color" />
+        `;
+        const colorInput = colorRow.querySelector<HTMLInputElement>('input')!;
+        colorInput.addEventListener('input', () => {
+          refreshSkinPreviewsInPlace(colorInput.value);
+        });
+        colorInput.addEventListener('change', () => {
+          setShopMessage(`${item.name} color saved!`);
+        });
+        card.appendChild(colorRow);
+      }
+
       const btn = document.createElement('button');
       if (equipped) {
-        btn.className = 'shop-buy-btn equipped';
-        btn.textContent = 'EQUIPPED ✓';
+        if (item.supportsColorPicker && justPicked) {
+          btn.className = 'shop-buy-btn save-close';
+          btn.textContent = 'SAVE & CLOSE';
+          btn.addEventListener('click', () => {
+            highlightColorCatcherId = null;
+            closeShopModal();
+          });
+        } else {
+          btn.className = 'shop-buy-btn equipped';
+          btn.textContent = 'EQUIPPED ✓';
+        }
       } else if (owned) {
         btn.className = 'shop-buy-btn equip';
         btn.textContent = 'EQUIP';
         btn.addEventListener('click', () => {
           sound.playUiClick();
           buyOrEquipCatcher(save, item.id);
-          game.syncCatcherPhysics();
-          setShopMessage(`Equipped ${item.name}!`);
+          const appliedLive = game.syncCatcherPhysics();
+          if (!appliedLive) game.loadLevel(LEVELS[levelIndex]);
+          highlightColorCatcherId = item.supportsColorPicker ? item.id : null;
+          setShopMessage(
+            item.supportsColorPicker
+              ? `Selected ${item.name} — pick your color below, then Save & Close.`
+              : appliedLive
+                ? `Equipped ${item.name}!`
+                : `Equipped ${item.name}! (Level restarted for fair catch physics)`,
+          );
           renderShopModal();
           syncHud();
         });
@@ -1353,8 +1398,14 @@ function renderShopModal() {
           const res = buyOrEquipCatcher(save, item.id);
           if (res.ok) {
             sound.playBuy();
-            game.syncCatcherPhysics();
-            setShopMessage(`Unlocked & equipped ${item.name}!`);
+            const appliedLive = game.syncCatcherPhysics();
+            if (!appliedLive) game.loadLevel(LEVELS[levelIndex]);
+            highlightColorCatcherId = item.supportsColorPicker ? item.id : null;
+            setShopMessage(
+              item.supportsColorPicker
+                ? `Unlocked ${item.name}! Choose your color below before closing.`
+                : `Unlocked & equipped ${item.name}!`,
+            );
             renderShopModal();
             syncHud();
           }
@@ -1414,11 +1465,11 @@ function renderShopModal() {
     exGroup.appendChild(exGrid);
     shopBody.appendChild(exGroup);
 
-    // Real-money Storefront Packs (Demo / Sandbox)
+    // Real-money Storefront Packs (sandbox grants only in Admin/Dev mode; production gated until payment checkout is wired)
     const storeGroup = document.createElement('div');
     const storeTitle = document.createElement('div');
     storeTitle.className = 'shop-group-title';
-    storeTitle.textContent = 'Ring & Gem Store Packs (Demo Store)';
+    storeTitle.textContent = isAdmin ? 'Ring & Gem Store Packs (Dev Sandbox)' : 'Ring & Gem Store Packs';
     storeGroup.appendChild(storeTitle);
 
     const storeGrid = document.createElement('div');
@@ -1435,14 +1486,19 @@ function renderShopModal() {
         <div class="bank-sub">${pack.gems > 0 ? `+${pack.gems} Bonus 💎` : 'Ring Bundle'}</div>
       `;
       const btn = document.createElement('button');
-      btn.className = 'shop-buy-btn';
-      btn.textContent = `BUY · ${pack.priceUsd}`;
+      btn.className = isAdmin ? 'shop-buy-btn' : 'shop-buy-btn locked';
+      btn.textContent = isAdmin ? `DEV GRANT · ${pack.priceUsd}` : `${pack.priceUsd} · COMING SOON`;
       btn.addEventListener('click', () => {
+        if (!isAdmin) {
+          sound.playUiClick();
+          setShopMessage('Store checkout coming soon — earn Rings & Gems by clearing and 3-starring levels!');
+          return;
+        }
         const res = claimStorePack(save, pack.id);
         if (res.ok) {
           sound.playBuy();
           const gemPart = res.gems > 0 ? ` + ${res.gems} 💎` : '';
-          setShopMessage(`Demo purchase granted: +${res.rings.toLocaleString()} 🪙${gemPart}!`);
+          setShopMessage(`Dev sandbox granted: +${res.rings.toLocaleString()} 🪙${gemPart}!`);
           renderShopModal();
           syncHud();
         }
@@ -1454,7 +1510,9 @@ function renderShopModal() {
 
     const note = document.createElement('div');
     note.className = 'bank-note';
-    note.textContent = 'Sandbox storefront: clicking a pack grants currency immediately with no real charge.';
+    note.textContent = isAdmin
+      ? 'Dev/Admin mode active: packs grant test currency with no real charge.'
+      : 'Real-money checkout is disabled in this build — earn Rings & Gems through gameplay.';
     storeGroup.appendChild(note);
 
     shopBody.appendChild(storeGroup);
@@ -1472,24 +1530,32 @@ function openShopModal(tab: 'rings' | 'catchers' | 'bank' = 'rings') {
 
 function closeShopModal() {
   sound.playUiClick();
+  highlightColorCatcherId = null;
   shopModal.classList.add('hidden');
 }
 
 // =========================================================================
 // Event Wiring
 // =========================================================================
-game.onWin = (cuts, errPx) => showWinOverlay(cuts, errPx);
+game.onWin = (cuts, errPx, runRingId, runCatcherId) => showWinOverlay(cuts, errPx, runRingId, runCatcherId);
 game.onLose = () => showLoseOverlay();
+
+function manualRetry() {
+  // Aborting a run after making a cut breaks the active win streak (prevents reset-scumming to preserve +50% streak).
+  if (game.state === 'playing' && game.cuts > 0) {
+    recordLevelMiss(save);
+  }
+  attemptsOnLevel++;
+  openLevel(levelIndex, true);
+}
 
 resetBtn.addEventListener('click', () => {
   sound.playUiClick();
-  attemptsOnLevel++;
-  openLevel(levelIndex, true);
+  manualRetry();
 });
 stuckRetryBtn.addEventListener('click', () => {
   sound.playUiClick();
-  attemptsOnLevel++;
-  openLevel(levelIndex, true);
+  manualRetry();
 });
 soundBtn.addEventListener('click', () => {
   save.muted = !save.muted;
@@ -1591,8 +1657,7 @@ window.addEventListener('keydown', (e) => {
   if (!levelsModal.classList.contains('hidden') || !shopModal.classList.contains('hidden')) return;
 
   if (e.key === 'r' || e.key === 'R') {
-    attemptsOnLevel++;
-    openLevel(levelIndex, true);
+    manualRetry();
   } else if ((e.key === 'Enter' || e.key === ' ') && !overlay.classList.contains('hidden')) {
     e.preventDefault();
     overlayAction();
@@ -1607,11 +1672,18 @@ openLevel(initialIdx);
 let last = performance.now();
 let accumulator = 0;
 function frame(now: number) {
-  accumulator += Math.min(0.1, (now - last) / 1000);
-  last = now;
-  while (accumulator >= STEP) {
-    game.update(STEP);
-    accumulator -= STEP;
+  const modalOpen = !shopModal.classList.contains('hidden') || !levelsModal.classList.contains('hidden');
+  game.paused = modalOpen;
+  if (modalOpen) {
+    last = now;
+    accumulator = 0;
+  } else {
+    accumulator += Math.min(0.1, (now - last) / 1000);
+    last = now;
+    while (accumulator >= STEP) {
+      game.update(STEP);
+      accumulator -= STEP;
+    }
   }
   game.draw();
   syncHud();

@@ -16,6 +16,7 @@ const LEGACY_KEY = 'rope-cut-save-v1';
 export interface LevelRecord {
   medals: number;
   bestCuts: number;
+  underParClaimed?: boolean;
 }
 
 export interface SaveState {
@@ -51,9 +52,11 @@ export interface StarEvaluation {
 
 export interface WinReward {
   medals: number;
+  prevMedals: number;
   starEval: StarEvaluation;
   isNewBest: boolean;
   isFirstClear: boolean;
+  improvedStars: boolean;
   ringsEarned: number;
   baseRings: number;
   ringBonusRings: number;
@@ -98,17 +101,49 @@ export function loadSave(): SaveState {
         : (['cone'] as CatcherId[]);
     if (!ownedCatchers.includes('cone')) ownedCatchers.unshift('cone');
 
+    const validLevelIds = new Set(LEVELS.map((l) => l.id));
+    const cleanRecords: Record<string, LevelRecord> = {};
+    if (parsed.records && typeof parsed.records === 'object') {
+      for (const [id, rec] of Object.entries(parsed.records)) {
+        if (!validLevelIds.has(id) || !rec || typeof rec !== 'object') continue;
+        cleanRecords[id] = {
+          medals: Math.max(1, Math.min(3, Math.round(Number(rec.medals) || 1))),
+          bestCuts: Math.max(1, Math.round(Number(rec.bestCuts) || 1)),
+          underParClaimed: Boolean(rec.underParClaimed),
+        };
+      }
+    }
+
+    const gemmedLevels = Array.isArray(parsed.gemmedLevels)
+      ? [...new Set(parsed.gemmedLevels.filter((id): id is string => typeof id === 'string' && validLevelIds.has(id)))]
+      : [];
+    const perfectedTours = Array.isArray(parsed.perfectedTours)
+      ? [
+          ...new Set(
+            parsed.perfectedTours.filter(
+              (t): t is number => typeof t === 'number' && Number.isInteger(t) && t >= 1 && t <= 5,
+            ),
+          ),
+        ]
+      : [];
+
     return {
-      records: parsed.records && typeof parsed.records === 'object' ? { ...parsed.records } : {},
-      unlockedUpTo: typeof parsed.unlockedUpTo === 'number' ? parsed.unlockedUpTo : 0,
+      records: cleanRecords,
+      unlockedUpTo:
+        typeof parsed.unlockedUpTo === 'number'
+          ? Math.max(0, Math.min(LEVELS.length - 1, Math.floor(parsed.unlockedUpTo)))
+          : 0,
       unlockAll: Boolean(parsed.unlockAll),
       muted: Boolean(parsed.muted),
-      streak: typeof parsed.streak === 'number' ? parsed.streak : 0,
-      lastLevelIndex: typeof parsed.lastLevelIndex === 'number' ? parsed.lastLevelIndex : 0,
+      streak: typeof parsed.streak === 'number' ? Math.max(0, Math.floor(parsed.streak)) : 0,
+      lastLevelIndex:
+        typeof parsed.lastLevelIndex === 'number'
+          ? Math.max(0, Math.min(LEVELS.length - 1, Math.floor(parsed.lastLevelIndex)))
+          : 0,
       rings: typeof parsed.rings === 'number' ? Math.max(0, Math.round(parsed.rings)) : 0,
       gems: typeof parsed.gems === 'number' ? Math.max(0, Math.round(parsed.gems)) : 0,
-      gemmedLevels: Array.isArray(parsed.gemmedLevels) ? [...parsed.gemmedLevels] : [],
-      perfectedTours: Array.isArray(parsed.perfectedTours) ? [...parsed.perfectedTours] : [],
+      gemmedLevels,
+      perfectedTours,
       ownedRings,
       equippedRing:
         typeof parsed.equippedRing === 'string' && ownedRings.includes(parsed.equippedRing)
@@ -119,7 +154,7 @@ export function loadSave(): SaveState {
         typeof parsed.equippedCatcher === 'string' && ownedCatchers.includes(parsed.equippedCatcher as CatcherId)
           ? (parsed.equippedCatcher as CatcherId)
           : 'cone',
-      skinColor: typeof parsed.skinColor === 'string' && parsed.skinColor.startsWith('#') ? parsed.skinColor : '#f3c4a0',
+      skinColor: typeof parsed.skinColor === 'string' && /^#[0-9a-fA-F]{6}$/.test(parsed.skinColor) ? parsed.skinColor : '#f3c4a0',
     };
   } catch {
     return cloneDefault();
@@ -168,49 +203,73 @@ export function evaluateStars(cuts: number, parCuts: number, landingErrorPx: num
   return { medals, cutPenalty, precisionPenalty, precisionPct, precisionLabel };
 }
 
+/** Star payout multipliers applied on first clear only. */
+const FIRST_CLEAR_STAR_MULT = [0, 1.0, 1.55, 2.25];
+
 export function recordLevelWin(
   save: SaveState,
   levelId: string,
   tourId: number,
   levelIndex: number,
-  cuts: number,
+  rawCuts: number,
   parCuts: number,
   landingErrorPx = 0,
+  runRingId = save.equippedRing,
+  runCatcherId: CatcherId = save.equippedCatcher,
 ): WinReward {
+  const cuts = Math.max(1, Math.round(rawCuts));
   const starEval = evaluateStars(cuts, parCuts, landingErrorPx);
   const medals = starEval.medals;
   const prev = save.records[levelId];
+  const prevMedals = prev?.medals ?? 0;
   const isFirstClear = !prev;
-  const isNewBest = !prev || medals > prev.medals || cuts < prev.bestCuts;
+  const improvedStars = medals > prevMedals;
+  const isNewBest = isFirstClear || improvedStars || cuts < prev.bestCuts;
+
+  const earnedUnderParNow = isFirstClear && cuts < parCuts;
 
   save.records[levelId] = {
-    medals: Math.max(medals, prev?.medals ?? 0),
+    medals: Math.max(medals, prevMedals),
     bestCuts: prev ? Math.min(cuts, prev.bestCuts) : cuts,
+    underParClaimed: Boolean(prev?.underParClaimed || earnedUnderParNow),
   };
   save.unlockedUpTo = Math.max(save.unlockedUpTo, Math.min(LEVELS.length - 1, levelIndex + 1));
-  save.streak += 1;
+
+  // Streak only advances on first clear (prevents replay streak farming).
+  if (isFirstClear) {
+    save.streak += 1;
+  }
 
   // --- Ring currency calculation ---
+  // Rings are earned ONLY on the first time a level is cleared.
+  // Retrying a level earns 0 Rings — the sole exception on retry is earning the 3-Star Gem (+ Tour Perfect Gem).
   const tourBase = TOUR_BASE_RINGS[tourId] ?? 50;
-  const starMult = medals === 3 ? 1.3 : medals === 2 ? 0.9 : 0.65;
-  const clearScale = isFirstClear ? 1.8 : medals > (prev?.medals ?? 0) ? 1.0 : 0.45;
-  const baseRings = Math.max(10, Math.round(tourBase * starMult * clearScale));
-  const underParBonus = cuts < parCuts ? 30 : 0;
+  const baseRings = isFirstClear
+    ? Math.max(10, Math.round(tourBase * (FIRST_CLEAR_STAR_MULT[medals] ?? 1)))
+    : 0;
+  const underParBonus = earnedUnderParNow ? 30 : 0;
 
-  const ringItem = getRingItem(save.equippedRing);
-  const catcherItem = getCatcherItem(save.equippedCatcher);
-  const streakFrac = Math.min(0.5, Math.max(0, (save.streak - 1) * 0.1));
+  let ringBonusRings = 0;
+  let streakBonusRings = 0;
+  let catcherBonusRings = 0;
+  let totalRingsEarned = 0;
 
   const subtotal = baseRings + underParBonus;
-  const ringBonusRings = Math.round(subtotal * ringItem.ringBonus);
-  const streakBonusRings = Math.round(subtotal * streakFrac);
-  const preCatcher = subtotal + ringBonusRings + streakBonusRings;
-  const totalAfterCatcher = Math.max(10, Math.round(preCatcher * catcherItem.payoutMult));
-  const catcherBonusRings = totalAfterCatcher - preCatcher;
+  if (subtotal > 0) {
+    // Use the Ring & Catcher locked in at the start of the run (prevents mid-fall equipment swapping).
+    const ringItem = getRingItem(runRingId);
+    const catcherItem = getCatcherItem(runCatcherId);
+    const streakFrac = Math.min(0.5, Math.max(0, (save.streak - 1) * 0.1));
 
-  save.rings += totalAfterCatcher;
+    ringBonusRings = Math.round(subtotal * ringItem.ringBonus);
+    streakBonusRings = Math.round(subtotal * streakFrac);
+    const preCatcher = subtotal + ringBonusRings + streakBonusRings;
+    totalRingsEarned = Math.max(1, Math.round(preCatcher * catcherItem.payoutMult));
+    catcherBonusRings = totalRingsEarned - preCatcher;
+    save.rings += totalRingsEarned;
+  }
 
-  // --- Gem calculation: +1 Gem per 3-star level, +1 Bonus Gem per Tour Perfect (6 per perfect tour) ---
+  // --- Gem calculation: +1 Gem per 3-star level (once), +1 Bonus Gem per Tour Perfect (once) = 6 per perfect tour ---
   let gemsFromStars = 0;
   if (medals >= 3 && !save.gemmedLevels.includes(levelId)) {
     save.gemmedLevels.push(levelId);
@@ -234,10 +293,12 @@ export function recordLevelWin(
 
   return {
     medals,
+    prevMedals,
     starEval,
     isNewBest,
     isFirstClear,
-    ringsEarned: totalAfterCatcher,
+    improvedStars,
+    ringsEarned: totalRingsEarned,
     baseRings,
     ringBonusRings,
     catcherBonusRings,
@@ -307,9 +368,16 @@ export function exchangeGems(save: SaveState, packId: string): { ok: boolean; ri
   return { ok: true, ringsGained: pack.ringsGain };
 }
 
-export function claimStorePack(save: SaveState, packId: string): { ok: boolean; rings: number; gems: number } {
+/** Grants a demo store pack only in admin/dev mode; production requires a real payment checkout integration. */
+export function claimStorePack(
+  save: SaveState,
+  packId: string,
+): { ok: boolean; rings: number; gems: number; reason?: string } {
+  if (!isAdmin) {
+    return { ok: false, rings: 0, gems: 0, reason: 'Store checkout is not enabled yet in production.' };
+  }
   const pack = STORE_PACKS.find((p) => p.id === packId);
-  if (!pack) return { ok: false, rings: 0, gems: 0 };
+  if (!pack) return { ok: false, rings: 0, gems: 0, reason: 'Unknown pack' };
   save.rings += pack.rings;
   save.gems += pack.gems;
   persistSave(save);

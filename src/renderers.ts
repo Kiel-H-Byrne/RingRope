@@ -302,164 +302,84 @@ function drawConeShape(
   c.stroke();
 }
 
-/** Draws a single slender anatomical finger from base (bx,by) to tip (tx,ty) with taper, knuckles, and almond nail. */
-function drawSlenderFinger(
-  c: CanvasRenderingContext2D,
-  bx: number,
-  by: number,
-  tx: number,
-  ty: number,
-  baseHalfW: number,
-  tipHalfW: number,
-  skinHex: string,
-  depthShade = 0,
-) {
-  const dx = tx - bx;
-  const dy = ty - by;
-  const len = Math.hypot(dx, dy) || 1;
-  const ang = Math.atan2(dy, dx);
-  const baseTone = depthShade === 0 ? skinHex : shadeHex(skinHex, depthShade);
-  const hi = shadeHex(baseTone, 0.22);
-  const dark = shadeHex(baseTone, -0.26);
-  const outline = shadeHex(baseTone, -0.4);
-  const nail = shadeHex(baseTone, 0.44);
-
-  c.save();
-  c.translate(bx, by);
-  c.rotate(ang);
-
-  const grad = c.createLinearGradient(0, -baseHalfW, 0, baseHalfW);
-  grad.addColorStop(0, hi);
-  grad.addColorStop(0.5, baseTone);
-  grad.addColorStop(1, dark);
-
-  // Smooth tapered finger silhouette
-  c.fillStyle = grad;
-  c.strokeStyle = outline;
-  c.lineWidth = 1.1;
-  c.beginPath();
-  c.moveTo(0, -baseHalfW);
-  c.quadraticCurveTo(len * 0.55, -baseHalfW * 0.9, len - tipHalfW * 1.1, -tipHalfW);
-  c.quadraticCurveTo(len + tipHalfW * 0.45, 0, len - tipHalfW * 1.1, tipHalfW);
-  c.quadraticCurveTo(len * 0.55, baseHalfW * 0.9, 0, baseHalfW);
-  c.closePath();
-  c.fill();
-  c.stroke();
-
-  // Subtle knuckle creases at 38% and 66%
-  c.strokeStyle = outline;
-  c.lineWidth = 1.1;
-  c.globalAlpha = 0.42;
-  for (const frac of [0.38, 0.66]) {
-    const x = len * frac;
-    const hw = baseHalfW * (1 - frac * 0.18) * 0.52;
-    c.beginPath();
-    c.moveTo(x, -hw);
-    c.quadraticCurveTo(x + 2, 0, x, hw);
-    c.stroke();
-  }
-  c.globalAlpha = 1;
-
-  // Manicured almond fingernail at the tip
-  const nailLen = Math.min(13, tipHalfW * 1.85);
-  const nailW = tipHalfW * 0.68;
-  c.fillStyle = nail;
-  c.strokeStyle = outline;
-  c.lineWidth = 0.85;
-  c.beginPath();
-  c.ellipse(len - nailLen * 0.62, 0, nailLen * 0.55, nailW, 0, 0, Math.PI * 2);
-  c.fill();
-  c.stroke();
-
-  // Soft glossy highlight on fingernail
-  c.fillStyle = 'rgba(255,255,255,0.45)';
-  c.beginPath();
-  c.ellipse(len - nailLen * 0.65, -nailW * 0.28, nailLen * 0.28, nailW * 0.22, 0, 0, Math.PI * 2);
-  c.fill();
-
-  c.restore();
-}
-
 /**
- * Graceful 3/4 isometric open left hand presenting its ring finger straight up at x = 0
- * so the falling ring slides cleanly onto the ring finger.
+ * Clean, stylized, iconic 5-finger open hand (matching the simple geometric style of the other catchers).
+ * The ring finger is centered cleanly at x = 0 rising to -height so the ring slides right onto it.
  */
 function drawFingerCatcher(c: CanvasRenderingContext2D, height: number, skinHex: string) {
   const hi = shadeHex(skinHex, 0.22);
-  const dark = shadeHex(skinHex, -0.28);
-  const outline = shadeHex(skinHex, -0.42);
+  const dark = shadeHex(skinHex, -0.24);
+  const sep = shadeHex(skinHex, -0.34);
   const s = height / 120;
 
   c.save();
   c.scale(s, s);
 
-  // 1. Tailored wrist cuff entering gracefully from lower-left (makes hand silhouette unmistakable!)
-  c.save();
-  c.fillStyle = '#1e293b';
-  c.strokeStyle = '#475569';
-  c.lineWidth = 1.4;
+  const grad = c.createLinearGradient(-46, 0, 30, 0);
+  grad.addColorStop(0, hi);
+  grad.addColorStop(0.5, skinHex);
+  grad.addColorStop(1, dark);
+
+  // Helper for a clean rounded-pill finger (no creepy nails or wrinkles)
+  const pill = (x: number, bottomY: number, topY: number, w: number, rot = 0) => {
+    const h = bottomY - topY;
+    c.save();
+    c.translate(x, bottomY);
+    c.rotate(rot);
+    c.beginPath();
+    c.roundRect(-w * 0.5, -h, w, h, w * 0.5);
+    c.fill();
+    c.restore();
+  };
+
+  // Subtle floor shadow oval matching the cone base
+  c.fillStyle = dark;
+  c.globalAlpha = 0.45;
   c.beginPath();
-  c.moveTo(-64, 16);
-  c.lineTo(-42, -16);
-  c.lineTo(-16, 4);
-  c.lineTo(-34, 24);
-  c.closePath();
+  c.ellipse(-8, 2, 34, 12, 0, 0, Math.PI * 2);
   c.fill();
-  c.stroke();
-
-  // Delicate gold cuff accent
-  c.strokeStyle = '#f0c85f';
-  c.lineWidth = 2;
-  c.beginPath();
-  c.moveTo(-43, -12);
-  c.lineTo(-20, 6);
-  c.stroke();
-  c.restore();
-
-  // 2. Background fingers (Index & Middle fanned gracefully left, Pinky fanned right)
-  // Index finger (far left)
-  drawSlenderFinger(c, -26, -34, -50, -96, 7.6, 5.5, skinHex, -0.1);
-  // Middle finger (center-left)
-  drawSlenderFinger(c, -13, -38, -24, -108, 8.0, 5.8, skinHex, -0.05);
-  // Pinky finger (right)
-  drawSlenderFinger(c, 16, -30, 32, -88, 6.8, 4.9, skinHex, -0.08);
-
-  // 3. Slender 3/4 isometric palm & wrist connecting smoothly into the fingers
-  const palmGrad = c.createLinearGradient(-44, -44, 26, 12);
-  palmGrad.addColorStop(0, hi);
-  palmGrad.addColorStop(0.55, skinHex);
-  palmGrad.addColorStop(1, dark);
-
-  c.fillStyle = palmGrad;
-  c.strokeStyle = outline;
-  c.lineWidth = 1.2;
-  c.beginPath();
-  c.moveTo(-40, -10); // upper wrist
-  c.quadraticCurveTo(-40, -34, -26, -40); // index knuckle edge
-  c.quadraticCurveTo(-4, -46, 18, -36); // knuckles arch to pinky
-  c.quadraticCurveTo(28, -26, 22, -6); // outer side of hand
-  c.quadraticCurveTo(10, 12, -18, 6); // lower palm heel
-  c.closePath();
-  c.fill();
-  c.stroke();
-
-  // Subtle palmar / back-of-hand tendon contour lines
-  c.strokeStyle = outline;
-  c.lineWidth = 1.1;
-  c.globalAlpha = 0.28;
-  c.beginPath();
-  c.moveTo(-24, -2);
-  c.quadraticCurveTo(-12, -16, -2, -32);
-  c.moveTo(-14, 1);
-  c.quadraticCurveTo(0, -14, 11, -28);
-  c.stroke();
   c.globalAlpha = 1;
 
-  // 4. Thumb branching naturally from the lower-left thenar pad
-  drawSlenderFinger(c, -30, -10, -64, -46, 8.8, 6.2, skinHex, 0.04);
+  c.fillStyle = grad;
 
-  // 5. HERO RING FINGER — presented cleanly upright along x = 0 to -120 so the ring slides right onto it!
-  drawSlenderFinger(c, 1, -36, 0, -120, 8.2, 6.0, skinHex, 0.05);
+  // 1. Thumb branching cleanly off the left side of the palm
+  pill(-42, -16, -54, 15, -0.58);
+
+  // 2. Four clean vertical rounded-pill fingers (ring finger centered at x = 0 rising to -120)
+  pill(-35, -44, -88, 13.5, -0.08); // Index
+  pill(-18, -46, -98, 14.5, -0.03); // Middle
+  pill(0, -44, -120, 15.5, 0); // Ring finger (hero catcher at x = 0)
+  pill(18, -44, -84, 13, 0.08); // Pinky
+
+  // 3. Clean rounded geometric palm + short wrist base
+  c.beginPath();
+  c.roundRect(-43, -52, 69, 48, [16, 16, 22, 22]);
+  c.fill();
+
+  c.beginPath();
+  c.roundRect(-26, -12, 36, 15, [4, 4, 8, 8]);
+  c.fill();
+
+  // Crisp subtle divider ticks between finger bases so the 4 fingers read clearly at small sizes
+  c.strokeStyle = sep;
+  c.lineWidth = 1.6;
+  c.lineCap = 'round';
+  c.globalAlpha = 0.45;
+  for (const fx of [-26.5, -9, 9.5]) {
+    c.beginPath();
+    c.moveTo(fx, -48);
+    c.lineTo(fx, -55);
+    c.stroke();
+  }
+
+  // Clean cone-style specular highlight stripe down the catching ring finger
+  c.strokeStyle = 'rgba(255,255,255,.32)';
+  c.lineWidth = 2.4;
+  c.globalAlpha = 1;
+  c.beginPath();
+  c.moveTo(-3.2, -112);
+  c.lineTo(-3.2, -56);
+  c.stroke();
 
   c.restore();
 }
@@ -683,9 +603,9 @@ export function createCatcherPreview(catcherId: CatcherId, skinColor: string): H
   const ctx = canvas.getContext('2d');
   if (!ctx) return canvas;
   ctx.save();
-  const scale = catcherId === 'finger' ? 0.56 : 0.62;
-  const ox = catcherId === 'finger' ? 108 : 90;
-  const oy = catcherId === 'finger' ? 168 : 156;
+  const scale = catcherId === 'finger' ? 0.6 : 0.62;
+  const ox = catcherId === 'finger' ? 100 : 90;
+  const oy = catcherId === 'finger' ? 162 : 156;
   ctx.scale(scale, scale);
   drawStyledCatcher(
     ctx,

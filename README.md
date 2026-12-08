@@ -7,7 +7,7 @@ A mobile-first physics puzzle game in TypeScript with zero runtime dependencies 
 - Aim your swipe with live cut-intersection crosshairs, steel `X` markers, and multi-cut (`×2`/`×3`) badges.
 - Land your ring cleanly onto the target tip (tight, physically honest catch tolerance!) and let it settle for 1 second.
 - **Star Rating (1–3 ★)** rewards both **cut efficiency** (multi-cutting ropes to hit minimum par cuts) and **landing precision** (dead-center **Bullseye** = 3 ★; off-center **Clean** = 2 ★; outer **Edge Catch** or extra cuts = 1 ★).
-- Earn **Rings (🪙)** on every clear & replay, and earn **Gems (💎)** by mastering levels: **+1 💎** per 3-star level plus **+1 bonus 💎** for perfecting all 5 levels in a tour (**6 💎 per perfected tour**).
+- Earn **Rings (🪙)** on first-time level clears, and earn **Gems (💎)** by mastering levels: **+1 💎** per 3-star level (also earnable on retry if not yet 3-starred) plus **+1 bonus 💎** for perfecting all 5 levels in a tour (**6 💎 per perfected tour**).
 - Spend Rings (or exchange Gems / browse the demo store packs) in the **Boutique (`S`)**:
   - **14 Ring Tiers**: Plain Wood → Silicone → Rubber → Copper → Brass → Sterling Silver → 14K Gold → Rose Gold → White Gold → 24K Pure Gold → Platinum → Solitaire Diamond → Emerald Halo → Imperial Crown (Multi-Stone), each boosting your Ring earnings.
   - **7 Catchers**: Classic Cone, Wide Cone (easier), Slim Spire (harder, +40% Rings), Ring Finger *(open isometric hand with skin-tone & custom color picker)*, Brass Hook, Golf Club, and Big Toe *(with skin-tone & custom color picker)*.

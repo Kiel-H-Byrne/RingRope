@@ -62,15 +62,6 @@ export interface StorePack {
   badge?: string;
 }
 
-export const SKIN_TONES = [
-  { name: 'Porcelain', hex: '#fde0c8' },
-  { name: 'Warm Peach', hex: '#f3c4a0' },
-  { name: 'Honey', hex: '#dca377' },
-  { name: 'Caramel', hex: '#b87b52' },
-  { name: 'Chestnut', hex: '#8d5534' },
-  { name: 'Espresso', hex: '#5c3721' },
-];
-
 export const RING_CATALOG: RingItem[] = [
   {
     id: 'wood',

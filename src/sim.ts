@@ -252,6 +252,7 @@ export class SimRope {
     const hits: { index: number; pos: Vec }[] = [];
     for (let i = 0; i < this.broken.length; i++) {
       if (this.broken[i]) continue;
+      if (this.hardened && this.particles[i].hardened && this.particles[i + 1].hardened) continue;
       const a = this.particles[i].pos;
       const b = this.particles[i + 1].pos;
       const q = { x: b.x - a.x, y: b.y - a.y };
@@ -278,6 +279,7 @@ export class SimRope {
     let best: { index: number; distance: number; pos: Vec } | null = null;
     for (let i = 0; i < this.broken.length; i++) {
       if (this.broken[i]) continue;
+      if (this.hardened && this.particles[i].hardened && this.particles[i + 1].hardened) continue;
       const a = this.particles[i].pos;
       const b = this.particles[i + 1].pos;
       const distance = Math.min(
