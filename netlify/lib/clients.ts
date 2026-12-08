@@ -1,5 +1,4 @@
 import { createClient } from '@supabase/supabase-js';
-import type { VercelRequest } from '@vercel/node';
 import Stripe from 'stripe';
 
 /**
@@ -33,8 +32,8 @@ export function getSupabaseAdmin() {
  * Verifies the Bearer JWT from the request against Supabase Auth so the server
  * never trusts a client-supplied userId.
  */
-export async function getAuthenticatedUser(req: VercelRequest): Promise<{ id: string; email?: string } | null> {
-  const authHeader = req.headers.authorization;
+export async function getAuthenticatedUser(req: Request): Promise<{ id: string; email?: string } | null> {
+  const authHeader = req.headers.get('authorization');
   if (!authHeader || !authHeader.startsWith('Bearer ')) return null;
   const token = authHeader.slice(7).trim();
   if (!token) return null;
@@ -45,10 +44,40 @@ export async function getAuthenticatedUser(req: VercelRequest): Promise<{ id: st
   return { id: data.user.id, email: data.user.email };
 }
 
-export function getCanonicalSiteUrl(req: VercelRequest): string {
+export function getCanonicalSiteUrl(req: Request): string {
   const configured = (process.env.VITE_SITE_URL || '').trim().replace(/\/+$/, '');
   if (configured) return configured;
-  const proto = (req.headers['x-forwarded-proto'] as string) || 'https';
-  const host = (req.headers['x-forwarded-host'] as string) || req.headers.host || 'ringrope.kielbyrne.com';
-  return `${proto}://${host}`;
+
+  const forwardedHost = req.headers.get('x-forwarded-host') || req.headers.get('host');
+  if (forwardedHost) {
+    const proto = req.headers.get('x-forwarded-proto') || 'https';
+    return `${proto}://${forwardedHost}`;
+  }
+
+  try {
+    const origin = new URL(req.url).origin;
+    if (origin && origin !== 'null') return origin;
+  } catch {
+    // Fall through to Netlify env / canonical default
+  }
+
+  const netlifyUrl = (process.env.URL || '').trim().replace(/\/+$/, '');
+  if (netlifyUrl) return netlifyUrl;
+
+  return 'https://ringrope.kielbyrne.com';
+}
+
+export function jsonResponse(
+  body: unknown,
+  status = 200,
+  extraHeaders?: Record<string, string>,
+): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Cache-Control': 'no-store',
+      ...extraHeaders,
+    },
+  });
 }

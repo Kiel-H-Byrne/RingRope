@@ -1,6 +1,11 @@
-import type { VercelRequest, VercelResponse } from '@vercel/node';
-import { SERVER_STORE_PACKS } from './_catalog';
-import { getAuthenticatedUser, getCanonicalSiteUrl, getStripeClient } from './_clients';
+import type { Config, Context } from '@netlify/functions';
+import { SERVER_STORE_PACKS } from '../lib/catalog';
+import {
+  getAuthenticatedUser,
+  getCanonicalSiteUrl,
+  getStripeClient,
+  jsonResponse,
+} from '../lib/clients';
 
 /**
  * Creates a Stripe-hosted Checkout Session for an authenticated Catch Your Ring! player.
@@ -12,23 +17,31 @@ import { getAuthenticatedUser, getCanonicalSiteUrl, getStripeClient } from './_c
  * - Includes `integration_identifier` with 8-letter random suffix for Dashboard tracking.
  * - Fulfillment is performed strictly by `/api/stripe-webhook`, never by the success URL.
  */
-export default async function handler(req: VercelRequest, res: VercelResponse) {
+export default async function handler(req: Request, _context: Context): Promise<Response> {
   if (req.method !== 'POST') {
-    res.setHeader('Allow', 'POST');
-    return res.status(405).json({ error: 'Method not allowed' });
+    return jsonResponse({ error: 'Method not allowed' }, 405, { Allow: 'POST' });
   }
 
   try {
     const user = await getAuthenticatedUser(req);
     if (!user) {
-      return res.status(401).json({ error: 'Please sign in to Cloud Save before purchasing a pack.' });
+      return jsonResponse(
+        { error: 'Please sign in to Cloud Save before purchasing a pack.' },
+        401,
+      );
     }
 
-    const body = typeof req.body === 'string' ? (JSON.parse(req.body) as { packId?: string }) : (req.body as { packId?: string } | undefined);
+    let body: { packId?: string } | undefined;
+    try {
+      body = (await req.json()) as { packId?: string };
+    } catch {
+      return jsonResponse({ error: 'Invalid JSON request body.' }, 400);
+    }
+
     const packId = typeof body?.packId === 'string' ? body.packId : '';
     const pack = SERVER_STORE_PACKS[packId];
     if (!pack) {
-      return res.status(400).json({ error: 'Invalid store pack requested.' });
+      return jsonResponse({ error: 'Invalid store pack requested.' }, 400);
     }
 
     const stripe = getStripeClient();
@@ -68,12 +81,19 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     );
 
     if (!session.url) {
-      return res.status(500).json({ error: 'Stripe Checkout Session did not return a redirect URL.' });
+      return jsonResponse(
+        { error: 'Stripe Checkout Session did not return a redirect URL.' },
+        500,
+      );
     }
 
-    return res.status(200).json({ url: session.url, sessionId: session.id });
+    return jsonResponse({ url: session.url, sessionId: session.id }, 200);
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Unable to create Checkout Session.';
-    return res.status(500).json({ error: message });
+    return jsonResponse({ error: message }, 500);
   }
 }
+
+export const config: Config = {
+  path: '/api/create-checkout-session',
+};

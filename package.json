@@ -9,7 +9,8 @@
     "preview": "vite preview"
   },
   "devDependencies": {
-    "@vercel/node": "^37.0.0",
+    "@netlify/functions": "^6.2.0",
+    "@types/node": "^26.6.11",
     "typescript": "^5.9.2",
     "vite": "^7.1.9"
   },

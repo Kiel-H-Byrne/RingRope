@@ -28,10 +28,10 @@ All external services degrade gracefully when unconfigured (local `localStorage`
    - Tracks `level_start`, `level_cut`, `level_win`, `level_miss`, `tip_revealed`, `shop_open`, `item_purchased`, `gems_exchanged`, `checkout_started`, `checkout_completed`, `cloud_sync`, and `session_end` with Consent Mode v2 and in-app opt-out.
 2. **Supabase Cloud Save** ([supabase/schema.sql](supabase/schema.sql), [src/cloud.ts](src/cloud.ts)):
    - Run `supabase/schema.sql` in your Supabase SQL Editor (creates `player_saves`, `stripe_orders`, RLS policies, and the private idempotent `fulfill_stripe_order` function).
-   - Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` (client), plus `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` (server-only in Vercel Sensitive Env Vars).
-3. **Stripe Checkout & Webhooks** ([api/create-checkout-session.ts](api/create-checkout-session.ts), [api/stripe-webhook.ts](api/stripe-webhook.ts), [api/checkout-status.ts](api/checkout-status.ts)):
+   - Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` (client), plus `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` (server-only in Netlify Environment Variables, scoped to Functions).
+3. **Stripe Checkout & Webhooks** ([netlify/functions/create-checkout-session.ts](netlify/functions/create-checkout-session.ts), [netlify/functions/stripe-webhook.ts](netlify/functions/stripe-webhook.ts), [netlify/functions/checkout-status.ts](netlify/functions/checkout-status.ts)):
    - Create a Stripe Sandbox (recommended for dev/testing) and generate a **Restricted API Key (`rk_...`)** with Checkout Sessions write permission.
-   - Set `STRIPE_API_KEY` and `STRIPE_WEBHOOK_SECRET` as Vercel Sensitive Environment Variables, and set `VITE_STRIPE_CHECKOUT_ENABLED=true`.
+   - Set `STRIPE_API_KEY` and `STRIPE_WEBHOOK_SECRET` as Netlify Secret Environment Variables (scoped to Functions), and set `VITE_STRIPE_CHECKOUT_ENABLED=true`.
    - Register the webhook endpoint `https://ringrope.kielbyrne.com/api/stripe-webhook` in Stripe for events: `checkout.session.completed`, `checkout.session.async_payment_succeeded`, and `checkout.session.async_payment_failed`.
 4. **Legal Pages**:
    - [Privacy Policy](public/privacy.html) (`/privacy.html`) and [Terms of Service](public/terms.html) (`/terms.html`) are linked from the game footer, Boutique store tab, and Cloud Save & Privacy modal.

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'catch-your-ring-v1';
+const CACHE_NAME = 'catch-your-ring-v2';
 
 const CORE_ASSETS = [
   '/',
@@ -36,6 +36,7 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
+  if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/.netlify/')) return;
 
   // Network-first for HTML navigations so deploys appear immediately, with offline fallback to cache.
   if (request.mode === 'navigate') {
