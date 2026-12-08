@@ -754,12 +754,17 @@ const app = document.querySelector<HTMLDivElement>('#app')!;
 app.innerHTML = `
   <div class="shell">
     <header class="topbar">
-      <div class="title-block">
-        <div class="eyebrow-row">
-          <div class="eyebrow" id="eyebrow">CATCH YOUR RING!</div>
-          <span class="tour-badge" id="tourBadge"></span>
+      <div class="brand-cluster">
+        <button class="brand-logo-btn" id="brandLogoBtn" aria-label="Catch Your Ring! — Open Tours & Levels" title="Catch Your Ring!">
+          <img src="/logo.svg" alt="Catch Your Ring! logo" width="40" height="40" />
+        </button>
+        <div class="title-block">
+          <div class="eyebrow-row">
+            <div class="eyebrow" id="eyebrow">CATCH YOUR RING!</div>
+            <span class="tour-badge" id="tourBadge"></span>
+          </div>
+          <h1 id="levelName"></h1>
         </div>
-        <h1 id="levelName"></h1>
       </div>
       <div class="hud">
         <span class="hud-pill streak-pill" id="streakPill" hidden></span>
@@ -833,9 +838,12 @@ app.innerHTML = `
     <div id="shopModal" class="overlay modal-overlay hidden" role="dialog" aria-modal="true" aria-label="Ring and Catcher Boutique">
       <div class="modal-card">
         <div class="modal-head">
-          <div>
-            <h2>Catch Your Ring! Boutique</h2>
-            <div class="modal-sub" id="shopSub"></div>
+          <div class="modal-brand-head">
+            <img class="modal-brand-icon" src="/logo.svg" alt="" width="34" height="34" />
+            <div>
+              <h2>Catch Your Ring! Boutique</h2>
+              <div class="modal-sub" id="shopSub"></div>
+            </div>
           </div>
           <div class="modal-head-actions">
             <span class="hud-pill rings-pill" id="shopRingsBadge">🪙 0</span>
@@ -857,6 +865,7 @@ app.innerHTML = `
 const canvas = document.querySelector<HTMLCanvasElement>('#game')!;
 const game = new Game(canvas, save);
 
+const brandLogoBtn = document.querySelector<HTMLButtonElement>('#brandLogoBtn')!;
 const eyebrow = document.querySelector<HTMLElement>('#eyebrow')!;
 const tourBadge = document.querySelector<HTMLElement>('#tourBadge')!;
 const levelName = document.querySelector<HTMLElement>('#levelName')!;
@@ -1582,6 +1591,7 @@ shopTabs.forEach((tabBtn) => {
   });
 });
 
+brandLogoBtn.addEventListener('click', () => openLevelsModal());
 levelsBtn.addEventListener('click', () => openLevelsModal());
 closeModalBtn.addEventListener('click', () => closeLevelsModal());
 levelsModal.addEventListener('click', (e) => {

@@ -1,0 +1,95 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Catch Your Ring! logo">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#131c33"/>
+      <stop offset="100%" stop-color="#090c15"/>
+    </linearGradient>
+    <radialGradient id="spot" cx="50%" cy="46%" r="52%">
+      <stop offset="0%" stop-color="#65d6ae" stop-opacity="0.22"/>
+      <stop offset="55%" stop-color="#f0c85f" stop-opacity="0.08"/>
+      <stop offset="100%" stop-color="#090c15" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="coneGrad" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#a7f3d0"/>
+      <stop offset="42%" stop-color="#65d6ae"/>
+      <stop offset="100%" stop-color="#22755b"/>
+    </linearGradient>
+    <radialGradient id="goldNear" cx="50%" cy="85%" r="65%">
+      <stop offset="0%" stop-color="#fef08a"/>
+      <stop offset="52%" stop-color="#f0c85f"/>
+      <stop offset="100%" stop-color="#b58328"/>
+    </radialGradient>
+    <radialGradient id="goldFar" cx="50%" cy="15%" r="72%">
+      <stop offset="0%" stop-color="#8b6320"/>
+      <stop offset="65%" stop-color="#a57626"/>
+      <stop offset="100%" stop-color="#b58328"/>
+    </radialGradient>
+    <linearGradient id="slashGrad" x1="0" y1="1" x2="1" y2="0">
+      <stop offset="0%" stop-color="#65d6ae" stop-opacity="0"/>
+      <stop offset="30%" stop-color="#a7f3d0" stop-opacity="0.85"/>
+      <stop offset="65%" stop-color="#ffffff" stop-opacity="1"/>
+      <stop offset="100%" stop-color="#fde68a" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="glow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="8" result="b"/>
+      <feMerge>
+        <feMergeNode in="b"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+
+  <!-- Rounded app badge backdrop -->
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <rect width="512" height="512" rx="112" fill="url(#spot)"/>
+  <rect x="8" y="8" width="496" height="496" rx="104" fill="none" stroke="rgba(255,255,255,0.1)" stroke-width="4"/>
+
+  <!-- Freshly severed rope ends hanging from upper corners -->
+  <g stroke-linecap="round" fill="none">
+    <path d="M 64 114 Q 146 154 202 184" stroke="#5b5750" stroke-width="24"/>
+    <path d="M 64 114 Q 146 154 202 184" stroke="#ddd9d2" stroke-width="15"/>
+    <path d="M 448 114 Q 366 154 310 184" stroke="#5b5750" stroke-width="24"/>
+    <path d="M 448 114 Q 366 154 310 184" stroke="#ddd9d2" stroke-width="15"/>
+  </g>
+  <!-- Pegs -->
+  <circle cx="64" cy="114" r="18" fill="#9aa5b8"/>
+  <circle cx="64" cy="111" r="7" fill="#596375"/>
+  <circle cx="448" cy="114" r="18" fill="#9aa5b8"/>
+  <circle cx="448" cy="111" r="7" fill="#596375"/>
+
+  <!-- Luminous diagonal swipe-cut slash -->
+  <path d="M 152 214 Q 256 172 362 118" fill="none" stroke="url(#slashGrad)" stroke-width="14" stroke-linecap="round" filter="url(#glow)"/>
+  <path d="M 164 209 Q 256 171 352 123" fill="none" stroke="#ffffff" stroke-width="5" stroke-linecap="round"/>
+  <!-- Cut sparks -->
+  <circle cx="236" cy="152" r="5" fill="#fef08a"/>
+  <circle cx="282" cy="186" r="4" fill="#a7f3d0"/>
+  <circle cx="258" cy="134" r="3.5" fill="#ffffff"/>
+
+  <!-- Far half of tilted 3D gold ring (behind cone tip) -->
+  <g fill="none">
+    <path d="M 140 278 A 116 62 0 0 1 372 278" stroke="#624315" stroke-width="46" stroke-linecap="butt"/>
+    <path d="M 140 278 A 116 62 0 0 1 372 278" stroke="url(#goldFar)" stroke-width="28" stroke-linecap="butt"/>
+  </g>
+
+  <!-- Emerald cone target rising into the ring opening -->
+  <ellipse cx="256" cy="434" rx="108" ry="34" fill="rgba(101,214,174,0.16)"/>
+  <ellipse cx="256" cy="424" rx="88" ry="26" fill="#1e6a52"/>
+  <path d="M 256 244 L 168 424 A 88 26 0 0 0 344 424 Z" fill="url(#coneGrad)"/>
+  <path d="M 248 266 L 204 398" stroke="rgba(255,255,255,0.34)" stroke-width="8" stroke-linecap="round"/>
+
+  <!-- Near half of tilted 3D gold ring (in front of cone!) -->
+  <g fill="none">
+    <path d="M 140 278 A 116 62 0 0 0 372 278" stroke="#624315" stroke-width="46" stroke-linecap="butt"/>
+    <path d="M 140 278 A 116 62 0 0 0 372 278" stroke="url(#goldNear)" stroke-width="28" stroke-linecap="butt"/>
+    <path d="M 158 292 A 104 54 0 0 0 354 292" stroke="#fef9c3" stroke-width="7" stroke-linecap="round" opacity="0.88"/>
+  </g>
+
+  <!-- Brilliant-cut solitaire diamond accent on the front rim -->
+  <g transform="translate(256 334)">
+    <polygon points="0,-24 24,-2 0,24 -24,-2" fill="#e0f2fe" stroke="#93c5fd" stroke-width="2"/>
+    <polygon points="0,-22 13,-2 -13,-2" fill="#ffffff"/>
+    <polygon points="0,22 13,-2 -13,-2" fill="#bae6fd" opacity="0.75"/>
+  </g>
+  <!-- Crisp 4-point sparkle glint -->
+  <path d="M 226 312 Q 226 322 216 322 Q 226 322 226 332 Q 226 322 236 322 Q 226 322 226 312 Z" fill="#ffffff"/>
+</svg>

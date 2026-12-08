@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="./public/og-image.png" alt="Catch Your Ring! — Cut the rope. Nail the bullseye." width="760" />
+</p>
+
 # Catch Your Ring!
 
 A mobile-first physics puzzle game in TypeScript with zero runtime dependencies — 25 handcrafted levels across 5 tours, 14 upgradeable ring tiers, 7 customizable catchers, and a Rings & Gems progression economy.
