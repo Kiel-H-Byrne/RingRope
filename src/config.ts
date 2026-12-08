@@ -7,6 +7,8 @@
  */
 const env = (import.meta as unknown as { env?: Record<string, string | boolean | undefined> }).env ?? {};
 
+export const isProd: boolean = env.PROD === true;
+
 export const isDevMode: boolean =
   env.VITE_DEV_MODE === 'true' || (env.DEV === true && env.VITE_DEV_MODE !== 'false');
 
