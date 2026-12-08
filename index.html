@@ -3,8 +3,120 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>Catch Your Ring! — Cut the Rope Physics Puzzle Game</title>
+    <meta
+      name="description"
+      content="Cut the rope and catch your ring under real gravity! Play 25 handcrafted physics puzzle levels across 5 mechanical tours, unlock 14 ring tiers from plain wood to imperial diamonds, and customize 7 catchers."
+    />
+    <meta
+      name="keywords"
+      content="Catch Your Ring, rope cut game, physics puzzle game, browser puzzle game, mobile web game, PWA puzzle, gravity puzzle"
+    />
+    <meta name="robots" content="index, follow" />
+    <meta name="application-name" content="Catch Your Ring!" />
+
+    <!-- PWA & Theme -->
     <meta name="theme-color" content="#0b0e17" />
-    <title>Rope Cut — MVP</title>
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Catch Your Ring!" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+
+    <!-- Favicons & App Icons -->
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+
+    <!-- Open Graph / Social Sharing -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Catch Your Ring!" />
+    <meta property="og:title" content="Catch Your Ring! — Cut the Rope. Nail the Bullseye." />
+    <meta
+      property="og:description"
+      content="A mobile-first physics puzzle game with 25 levels across 5 tours, 14 upgradeable ring tiers, and 7 customizable catchers. Play instantly in your browser."
+    />
+    <meta property="og:image" content="/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Catch Your Ring! logo showing a gold diamond ring dropping through a sliced rope onto an emerald cone target" />
+
+    <!-- Twitter / X Card -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Catch Your Ring! — Physics Puzzle Game" />
+    <meta
+      name="twitter:description"
+      content="Cut the rope, master real gravity, and land a bullseye across 25 handcrafted physics levels."
+    />
+    <meta name="twitter:image" content="/og-image.png" />
+
+    <!-- Structured Data for SEO & AEO (Answer Engine Optimization) -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": ["VideoGame", "WebApplication"],
+            "name": "Catch Your Ring!",
+            "alternateName": ["Rope Cut", "Catch Your Ring"],
+            "description": "A mobile-first browser physics puzzle game where players swipe to sever ropes, steel-guided tracks, elastic slingshots, shape-retaining vines, and moving machines to drop a ring cleanly onto a target.",
+            "genre": ["Puzzle", "Physics Puzzle", "Casual"],
+            "gamePlatform": ["Web Browser", "Mobile Web", "PWA"],
+            "applicationCategory": "GameApplication",
+            "operatingSystem": "Any",
+            "playMode": "SinglePlayer",
+            "numberOfPlayers": {
+              "@type": "QuantitativeValue",
+              "minValue": 1,
+              "maxValue": 1
+            },
+            "image": "/og-image.png",
+            "screenshot": "/og-image.png",
+            "offers": {
+              "@type": "Offer",
+              "price": "0",
+              "priceCurrency": "USD",
+              "availability": "https://schema.org/InStock"
+            },
+            "featureList": [
+              "25 physics puzzle levels across 5 tours (Gravity Basics, Obstacles, Elasticity, Living Systems, Machines)",
+              "14 upgradeable ring tiers from Plain Wood to Imperial Crown Multi-Stone",
+              "7 customizable catchers including cones, open hand, brass hook, golf club, and big toe",
+              "Precision bullseye and minimum-cut 3-star scoring with Rings and Gems progression",
+              "Installable mobile-first PWA with zero runtime dependencies and procedural Web Audio"
+            ]
+          },
+          {
+            "@type": "FAQPage",
+            "mainEntity": [
+              {
+                "@type": "Question",
+                "name": "What is Catch Your Ring!?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Catch Your Ring! is a free mobile-first browser physics puzzle game where you swipe to cut ropes under real gravity (9.8 m/s²) so a ring lands cleanly onto a target and settles for one second."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "How do stars, Rings, and Gems work in Catch Your Ring!?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Star ratings (1 to 3 stars) reward both minimum cuts (multi-cutting decoys in one swipe) and bullseye landing precision. First-time clears award Rings to unlock 14 ring tiers and 7 catchers, while earning 3 stars awards 1 Gem per level plus 1 bonus Gem for perfecting all 5 levels in a tour (6 Gems per perfected tour)."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Can I install Catch Your Ring! on my phone home screen?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Yes. Catch Your Ring! includes a Web App Manifest and home screen icons so you can add it to your iOS or Android home screen as a Progressive Web App (PWA)."
+                }
+              }
+            ]
+          }
+        ]
+      }
+    </script>
   </head>
   <body>
     <div id="app"></div>

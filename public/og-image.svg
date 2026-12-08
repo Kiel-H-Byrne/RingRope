@@ -1,0 +1,135 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" width="1200" height="630" role="img" aria-label="Catch Your Ring! — Cut the rope. Nail the bullseye.">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0f162b"/>
+      <stop offset="55%" stop-color="#0b0e17"/>
+      <stop offset="100%" stop-color="#070910"/>
+    </linearGradient>
+    <pattern id="grid" width="48" height="48" patternUnits="userSpaceOnUse">
+      <path d="M 48 0 L 0 0 0 48" fill="none" stroke="rgba(255,255,255,0.035)" stroke-width="1"/>
+    </pattern>
+    <radialGradient id="glowLeft" cx="24%" cy="52%" r="36%">
+      <stop offset="0%" stop-color="#65d6ae" stop-opacity="0.22"/>
+      <stop offset="55%" stop-color="#f0c85f" stop-opacity="0.08"/>
+      <stop offset="100%" stop-color="#0b0e17" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glowRight" cx="82%" cy="34%" r="35%">
+      <stop offset="0%" stop-color="#f0c85f" stop-opacity="0.12"/>
+      <stop offset="100%" stop-color="#0b0e17" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="goldText" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#fef08a"/>
+      <stop offset="50%" stop-color="#f0c85f"/>
+      <stop offset="100%" stop-color="#c59a42"/>
+    </linearGradient>
+    <linearGradient id="coneGrad" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#a7f3d0"/>
+      <stop offset="42%" stop-color="#65d6ae"/>
+      <stop offset="100%" stop-color="#22755b"/>
+    </linearGradient>
+    <radialGradient id="goldNear" cx="50%" cy="85%" r="65%">
+      <stop offset="0%" stop-color="#fef08a"/>
+      <stop offset="52%" stop-color="#f0c85f"/>
+      <stop offset="100%" stop-color="#b58328"/>
+    </radialGradient>
+    <radialGradient id="goldFar" cx="50%" cy="15%" r="72%">
+      <stop offset="0%" stop-color="#8b6320"/>
+      <stop offset="65%" stop-color="#a57626"/>
+      <stop offset="100%" stop-color="#b58328"/>
+    </radialGradient>
+    <linearGradient id="slashGrad" x1="0" y1="1" x2="1" y2="0">
+      <stop offset="0%" stop-color="#65d6ae" stop-opacity="0"/>
+      <stop offset="30%" stop-color="#a7f3d0" stop-opacity="0.88"/>
+      <stop offset="65%" stop-color="#ffffff" stop-opacity="1"/>
+      <stop offset="100%" stop-color="#fde68a" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="softGlow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="8" result="b"/>
+      <feMerge>
+        <feMergeNode in="b"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+
+  <!-- Canvas backdrop -->
+  <rect width="1200" height="630" fill="url(#bg)"/>
+  <rect width="1200" height="630" fill="url(#grid)"/>
+  <rect width="1200" height="630" fill="url(#glowLeft)"/>
+  <rect width="1200" height="630" fill="url(#glowRight)"/>
+  <rect x="0" y="592" width="1200" height="38" fill="rgba(255,255,255,0.03)"/>
+  <rect x="20" y="20" width="1160" height="590" rx="28" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="2"/>
+
+  <!-- Left: Framed Brand Emblem -->
+  <g transform="translate(88 94) scale(0.86)">
+    <rect width="512" height="512" rx="112" fill="#0d1324" stroke="rgba(255,255,255,0.12)" stroke-width="4"/>
+    <g stroke-linecap="round" fill="none">
+      <path d="M 64 114 Q 146 154 202 184" stroke="#5b5750" stroke-width="24"/>
+      <path d="M 64 114 Q 146 154 202 184" stroke="#ddd9d2" stroke-width="15"/>
+      <path d="M 448 114 Q 366 154 310 184" stroke="#5b5750" stroke-width="24"/>
+      <path d="M 448 114 Q 366 154 310 184" stroke="#ddd9d2" stroke-width="15"/>
+    </g>
+    <circle cx="64" cy="114" r="18" fill="#9aa5b8"/>
+    <circle cx="64" cy="111" r="7" fill="#596375"/>
+    <circle cx="448" cy="114" r="18" fill="#9aa5b8"/>
+    <circle cx="448" cy="111" r="7" fill="#596375"/>
+
+    <path d="M 152 214 Q 256 172 362 118" fill="none" stroke="url(#slashGrad)" stroke-width="15" stroke-linecap="round" filter="url(#softGlow)"/>
+    <path d="M 164 209 Q 256 171 352 123" fill="none" stroke="#ffffff" stroke-width="5.5" stroke-linecap="round"/>
+    <circle cx="236" cy="152" r="5" fill="#fef08a"/>
+    <circle cx="282" cy="186" r="4" fill="#a7f3d0"/>
+    <circle cx="258" cy="134" r="3.5" fill="#ffffff"/>
+
+    <g fill="none">
+      <path d="M 140 278 A 116 62 0 0 1 372 278" stroke="#624315" stroke-width="46"/>
+      <path d="M 140 278 A 116 62 0 0 1 372 278" stroke="url(#goldFar)" stroke-width="28"/>
+    </g>
+
+    <ellipse cx="256" cy="434" rx="108" ry="34" fill="rgba(101,214,174,0.18)"/>
+    <ellipse cx="256" cy="424" rx="88" ry="26" fill="#1e6a52"/>
+    <path d="M 256 244 L 168 424 A 88 26 0 0 0 344 424 Z" fill="url(#coneGrad)"/>
+    <path d="M 248 266 L 204 398" stroke="rgba(255,255,255,0.34)" stroke-width="8" stroke-linecap="round"/>
+
+    <g fill="none">
+      <path d="M 140 278 A 116 62 0 0 0 372 278" stroke="#624315" stroke-width="46"/>
+      <path d="M 140 278 A 116 62 0 0 0 372 278" stroke="url(#goldNear)" stroke-width="28"/>
+      <path d="M 158 292 A 104 54 0 0 0 354 292" stroke="#fef9c3" stroke-width="7" stroke-linecap="round" opacity="0.88"/>
+    </g>
+
+    <g transform="translate(256 334)">
+      <polygon points="0,-24 24,-2 0,24 -24,-2" fill="#e0f2fe" stroke="#93c5fd" stroke-width="2"/>
+      <polygon points="0,-22 13,-2 -13,-2" fill="#ffffff"/>
+      <polygon points="0,22 13,-2 -13,-2" fill="#bae6fd" opacity="0.75"/>
+    </g>
+    <path d="M 226 312 Q 226 322 216 322 Q 226 322 226 332 Q 226 322 236 322 Q 226 322 226 312 Z" fill="#ffffff"/>
+  </g>
+
+  <!-- Right: Crisp Editorial Typography & Feature Badges -->
+  <g transform="translate(572 146)" font-family="Inter, ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif">
+    <!-- Eyebrow badge -->
+    <rect x="0" y="0" width="236" height="36" rx="18" fill="rgba(101,214,174,0.12)" stroke="rgba(101,214,174,0.4)" stroke-width="1.5"/>
+    <text x="118" y="23" text-anchor="middle" font-size="13" font-weight="800" letter-spacing="2.4" fill="#65d6ae">PHYSICS PUZZLE GAME</text>
+
+    <!-- Brand Wordmark -->
+    <text x="0" y="132" font-size="82" font-weight="900" letter-spacing="-3" fill="#eef2ff">CATCH YOUR</text>
+    <text x="0" y="222" font-size="96" font-weight="900" letter-spacing="-3" fill="url(#goldText)">RING!</text>
+
+    <!-- Tagline -->
+    <text x="2" y="276" font-size="26" font-weight="600" fill="#94a3b8">Cut the rope. Nail the bullseye.</text>
+
+    <!-- Feature pills -->
+    <g transform="translate(0 314)" font-size="13" font-weight="800" letter-spacing="1.4">
+      <rect x="0" y="0" width="122" height="38" rx="19" fill="#131c33" stroke="#26334c" stroke-width="1.5"/>
+      <text x="61" y="24" text-anchor="middle" fill="#eef2ff">25 LEVELS</text>
+
+      <rect x="134" y="0" width="108" height="38" rx="19" fill="#131c33" stroke="#26334c" stroke-width="1.5"/>
+      <text x="188" y="24" text-anchor="middle" fill="#65d6ae">5 TOURS</text>
+
+      <rect x="254" y="0" width="118" height="38" rx="19" fill="#131c33" stroke="#26334c" stroke-width="1.5"/>
+      <text x="313" y="24" text-anchor="middle" fill="#fde68a">14 RINGS</text>
+
+      <rect x="384" y="0" width="140" height="38" rx="19" fill="#131c33" stroke="#26334c" stroke-width="1.5"/>
+      <text x="454" y="24" text-anchor="middle" fill="#bae6fd">7 CATCHERS</text>
+    </g>
+  </g>
+</svg>

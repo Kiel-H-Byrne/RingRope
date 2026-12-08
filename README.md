@@ -1,33 +1,40 @@
-# Rope Cut — MVP
+<p align="center">
+  <img src="./public/og-image.png" alt="Catch Your Ring! — Cut the rope. Nail the bullseye." width="760" />
+</p>
 
-A mobile-first physics puzzle prototype in TypeScript with zero runtime dependencies.
+# Catch Your Ring!
+
+A mobile-first physics puzzle game in TypeScript with zero runtime dependencies — 25 handcrafted levels across 5 tours, 14 upgradeable ring tiers, 7 customizable catchers, and a Rings & Gems progression economy.
 
 ## Gameplay
-- A brass ring hangs on ropes strung between fixed pegs. Tour 1 has five levels, and level N has N ropes, each laid through the ring at a different angle.
-- The ring is strung on every rope, not fixed to any of them: it slides freely along them under real gravity (9.8 m/s², at 100 px = 1 m).
-- The player can only interact by swiping. A swipe cuts every rope span it crosses, and a swipe through the ring cuts every rope strung through it. One swipe is one cut.
-- Cutting a rope lets the ring go of it for good. The ring then slides to the lowest point of whatever ropes are left and settles there; cut the last rope and it drops straight down from that spot.
-- So the puzzle is *which rope to leave for last*: the ring must end up above the cone. Let it settle (about 3 seconds) before the final cut.
-- The ring must drop around the cone target, wedge where the cone is as wide as its opening, and remain settled for 1 second.
-- The scene is drawn as if seen from slightly above: the ring is a tilted 3D ring (far half behind, near half in front) so ropes and the cone visibly pass through it.
-- HUD shows the level, cuts so far, and the par (one cut per rope). Finishing a level offers the next one; `#3` in the URL opens level 3.
+- Swipe across any cuttable strand to sever it under real gravity (9.8 m/s², at 100 px = 1 m).
+- Aim your swipe with live cut-intersection crosshairs, steel `X` markers, and multi-cut (`×2`/`×3`) badges.
+- Land your ring cleanly onto the target tip (tight, physically honest catch tolerance!) and let it settle for 1 second.
+- **Star Rating (1–3 ★)** rewards both **cut efficiency** (multi-cutting ropes to hit minimum par cuts) and **landing precision** (dead-center **Bullseye** = 3 ★; off-center **Clean** = 2 ★; outer **Edge Catch** or extra cuts = 1 ★).
+- Earn **Rings (🪙)** on first-time level clears, and earn **Gems (💎)** by mastering levels: **+1 💎** per 3-star level (also earnable on retry if not yet 3-starred) plus **+1 bonus 💎** for perfecting all 5 levels in a tour (**6 💎 per perfected tour**).
+- Spend Rings (or exchange Gems / browse the demo store packs) in the **Boutique (`S`)**:
+  - **14 Ring Tiers**: Plain Wood → Silicone → Rubber → Copper → Brass → Sterling Silver → 14K Gold → Rose Gold → White Gold → 24K Pure Gold → Platinum → Solitaire Diamond → Emerald Halo → Imperial Crown (Multi-Stone), each boosting your Ring earnings.
+  - **7 Catchers**: Classic Cone, Wide Cone (easier), Slim Spire (harder, +40% Rings), Ring Finger *(open isometric hand with skin-tone & custom color picker)*, Brass Hook, Golf Club, and Big Toe *(with skin-tone & custom color picker)*.
 
-## Architecture
-- `levels.ts`: the five Tour 1 levels. `LevelDef` is data-first so tours and levels can be added without changing the renderer. A rope is a `path` of peg ids; `'ring'` lays the rope through the ring at that point.
-- `sim.ts`: DOM-free simulation, stepped at a fixed 120 Hz.
-  - `SimRope` owns rope particles, constraints, and cut detection.
-  - `Thread` holds the ring on an intact rope's centreline while letting it slide along it, with a little rope friction so it settles.
-  - `World` owns the ring, gravity integration, and the target/settle logic.
-- `main.ts`: `Game` owns orchestration, input, win/loss state, and rendering; the bottom of the file is the HUD and level progression.
+## Admin / Dev Mode
+- The **"Unlock all"** toggle in the Levels drawer is gated behind `isAdmin` / `isDevMode` ([src/config.ts](src/config.ts)).
+- It is enabled automatically during `npm run dev` and disabled in production builds unless `VITE_ADMIN_MODE=true` or `VITE_DEV_MODE=true` is set (see `.env.example`).
 
-## Extension path
-1. **Steel:** `cuttable: false`, rigid constraints.
-2. **Vine:** low-gravity / shape-retaining behavior and persistent post-cut geometry.
-3. **Elastic:** dynamic rest length + tension propagation.
-4. **Rope-to-rope:** shared anchors / collision constraints.
-5. **Moving pegs:** animated or kinematic peg bodies.
-6. **Angles / walls:** arbitrary peg coordinates and static collision surfaces.
-7. **Tours:** data-driven level arrays with unlock progression and medal scoring.
+## The 5 Tours (25 Levels)
+1. **Tour 1 · Gravity Basics (`1-1`–`1-5`)**: Standard ropes, sag, sliding equilibrium, and minimal cuts.
+2. **Tour 2 · Obstacles (`2-1`–`2-5`)**: Wooden ramps, bouncy amber bumpers, metal barriers, and uncuttable steel cables.
+3. **Tour 3 · Elasticity (`3-1`–`3-5`)**: Pre-tensioned violet elastic cords storing spring energy for slingshots and vaults.
+4. **Tour 4 · Living Systems (`4-1`–`4-5`)**: Leafy vines whose anchored spans freeze into solid organic bridges/chutes when cut.
+5. **Tour 5 · Machines (`5-1`–`5-5`)**: Motorized crane pegs, sliding mechanical shutters, gliding targets, and clockwork contraptions.
+
+## Controls & Shortcuts
+- **Swipe / Drag**: Aim blade and cut on release.
+- **`R`**: Instant retry.
+- **`S`**: Open/close Boutique (Rings, Catchers, Gem Exchange & Store).
+- **`L`**: Open/close Tours & Levels drawer.
+- **`M`**: Mute/unmute procedural Web Audio foley.
+- **`Enter` / `Space`**: Advance or retry on completion/miss overlay.
+- **URL Hash**: `#1`..`#25` or `#3-2` opens that level directly.
 
 ## Run
 
@@ -36,4 +43,8 @@ npm install
 npm run dev
 ```
 
-Then open the Vite development URL on desktop or a phone.
+Build for production:
+
+```bash
+npm run build
+```

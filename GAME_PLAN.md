@@ -6,16 +6,35 @@
 
 The interesting decision is not the swipe mechanic itself; it is identifying the smallest set of topologically important cuts before committing to physics.
 
-## MVP scope (implemented)
+## Implemented status (Tours 1–5 · 25 Levels)
 
-### Tour 1 · Gravity Basics (levels 1-1 to 1-5)
+### Tour 1 · Gravity Basics (1-1 to 1-5)
 - Fixed pegs, one brass ring, one cone target. Level N has N ropes, all strung through the ring.
-- Swipe across a rope to sever it; one swipe cuts every span it crosses, and a swipe through the ring cuts every rope in it.
-- Cutting a rope releases the ring from it. The ring slides to the lowest point of the remaining ropes; cutting the last one drops it.
-- Target requires a one-second settled state.
-- Cut count (one swipe = one cut) + par (one per rope) displayed.
-- Reset/retry, next level, tour-complete screen; `#n` in the URL opens level n.
-- Responsive mobile-first canvas.
+- Swipe across a rope to sever it; one swipe cuts every span it crosses, and a swipe through the ring cuts every cuttable rope in it.
+- Target requires a one-second settled state (visualized with an emerald progress ring around the cone).
+
+### Tour 2 · Obstacles (2-1 to 2-5)
+- Uncuttable steel-braided cables (acting as slick zip-line rails when strung through the ring, or solid metallic deflectors when peg-to-peg; swiping emits metallic clank + sparks without costing a cut).
+- Solid angled ramps, rebound bumpers, and metal walls with continuous substep capsule collision and velocity-scaled restitution.
+
+### Tour 3 · Elasticity (3-1 to 3-5)
+- Pre-tensioned elastic cords (`restScale < 1`) storing Hookean spring energy during initial load relaxation, launching and vaulting the ring when anchor ropes are cut.
+
+### Tour 4 · Living Systems (4-1 to 4-5)
+- Organic leafy vines whose peg-anchored stretches harden in place when cut, freezing their live curved geometry into solid wooden chutes/bridges.
+
+### Tour 5 · Machines (5-1 to 5-5)
+- Kinematic animated pegs (moving cranes & pistons), sliding shutter gates, and gliding cone targets riding on visible track rails.
+
+### Product & Polish Layer ("Catch Your Ring!")
+- Tight, physically honest target catch window (`~31.6 px` base vs old `67.8 px`, scaled by equipped catcher).
+- **14 Upgradeable Ring Tiers** (`Plain Wood` → `Silicone` → `Vulcanized Rubber` → `Copper` → `Brass` → `Sterling Silver` → `14K Gold` → `Rose Gold` → `White Gold` → `24K Pure Gold` → `Platinum` → `Solitaire Diamond` → `Emerald Halo` → `Imperial Crown Multi-Stone`), each with bespoke Canvas 2D shaders/gemstones and Ring payout bonuses (`+0%` to `+140%`).
+- **7 Customizable Catchers**: `Classic Cone`, `Wide Cone` (easier, -15% Rings), `Slim Spire` (harder, +40% Rings), `Ring Finger` (skin-tone + custom color picker), `Brass Hook`, `Golf Club`, and `Big Toe` (skin-tone + custom color picker).
+- **Rings & Gems Economy**: Earn Rings (`🪙`) on every clear/replay; earn **+1 Gem (`💎`)** per 3-star level + **+1 bonus Gem** for perfecting all 5 levels in a Tour (**6 Gems per perfected Tour**); convert Gems to Rings or claim demo storefront packs in the 3-tab Boutique (`S`).
+- Live blade aiming trail with exact cut-intersection preview rings, steel X-markers, and multi-cut (`×2`/`×3`) badges.
+- Simulation event system (`ropeCut`, `steelClank`, `elasticSnap`, `vineHarden`, `surfaceHit`, `ringLanded`, `targetSettled`) driving procedural Web Audio foley, mobile haptics, and particle/confetti FX.
+- 3-medal scoring (`<= par` = 3 ★, `par + 1` = 2 ★, cleared = 1 ★), localStorage persistence, win streaks, stuck-ring nudge, progressive tips after 2 retries, keyboard shortcuts (`R`, `S`, `L`, `M`), and a 5-Tour Level Selector modal.
+- URL routing supports `#n` (1–25) or `#tour-level` (e.g. `#3-2`).
 
 ### The central puzzle
 Every level is "which rope do I leave for last?". Each rope has a resting point, the lowest point of the ring's path along it, and the cone sits under exactly one of them. A symmetric rope leaves the ring near where it started; a rope with one peg much lower than the other carries it a long way toward the low peg. Cutting everything at once drops the ring from its start position, which only wins on level 1.
