@@ -1,4 +1,4 @@
-const CACHE_NAME = 'catch-your-ring-v2';
+const CACHE_NAME = 'catch-your-ring-v3';
 
 const CORE_ASSETS = [
   '/',
@@ -6,8 +6,8 @@ const CORE_ASSETS = [
   '/manifest.webmanifest',
   '/favicon.svg',
   '/favicon-32x32.png',
-  '/apple-touch-icon.png',
-  '/icon-192.png',
+  '/apple-touch-icon.png?v=2',
+  '/icon-192.png?v=2',
   '/icon-512.png',
   '/logo.svg',
 ];
