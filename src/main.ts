@@ -1,4 +1,5 @@
 import './style.css';
+import { analytics } from './analytics';
 import { sound } from './audio';
 import {
   CATCHER_CATALOG,
@@ -9,7 +10,8 @@ import {
   getRingItem,
 } from './catalog';
 import type { CatcherId, RingCategory } from './catalog';
-import { isAdmin, isProd } from './config';
+import { cloud } from './cloud';
+import { isAdmin, isProd, isStripeCheckoutEnabled } from './config';
 import { FxLayer } from './fx';
 import { LEVELS, TOURS } from './levels';
 import type { LevelDef, MotionDef, PegDef } from './levels';
@@ -238,7 +240,15 @@ class Game {
       }
     }
     this.fx.addSlash(start, end, severed, severed === 0 && hitSteel);
-    if (severed > 0) this.cuts++;
+    if (severed > 0) {
+      this.cuts++;
+      analytics.trackCut({
+        levelId: this.level.id,
+        cutNumber: this.cuts,
+        severedCount: severed,
+        parCuts: this.level.parCuts,
+      });
+    }
   }
 
   win() {
@@ -774,6 +784,7 @@ app.innerHTML = `
         <span class="hud-pill" id="cutsLabel">CUTS <b>0</b> / 1</span>
         <button class="hud-btn shop-btn" id="shopBtn" aria-label="Open Boutique (S)" title="Boutique (S)">SHOP<span class="shop-dot" id="shopDot" hidden></span></button>
         <button class="hud-btn" id="levelsBtn" aria-label="Open level select (L)" title="Levels (L)">LEVELS</button>
+        <button class="hud-btn icon-only" id="cloudBtn" aria-label="Cloud Save & Privacy" title="Cloud Save & Privacy">☁️</button>
         <button class="hud-btn icon-only" id="soundBtn" aria-label="Toggle sound">🔊</button>
         <button class="hud-btn icon-only" id="resetBtn" aria-label="Reset level (R)" title="Reset (R)">↻</button>
       </div>
@@ -810,6 +821,9 @@ app.innerHTML = `
         <button id="tipBtn" class="tip-btn" hidden>SHOW TIP</button>
       </div>
       <div class="footer-right">
+        <a class="legal-link" href="/privacy.html">Privacy</a>
+        <span class="legal-sep" aria-hidden="true">·</span>
+        <a class="legal-link" href="/terms.html">Terms</a>
         <button class="nav-btn" id="prevBtn" aria-label="Previous level" title="Previous level">‹</button>
         <button class="nav-btn" id="nextBtn" aria-label="Next level" title="Next level">›</button>
         <span class="par">PAR <b id="parLabel"></b></span>
@@ -860,6 +874,22 @@ app.innerHTML = `
         <div class="shop-body" id="shopBody"></div>
       </div>
     </div>
+
+    <div id="cloudModal" class="overlay modal-overlay hidden" role="dialog" aria-modal="true" aria-label="Cloud Save and Privacy">
+      <div class="modal-card compact-modal">
+        <div class="modal-head">
+          <div class="modal-brand-head">
+            <img class="modal-brand-icon" src="/logo.svg" alt="" width="34" height="34" />
+            <div>
+              <h2>Cloud Save &amp; Privacy</h2>
+              <div class="modal-sub" id="cloudSub">Sync progress across devices</div>
+            </div>
+          </div>
+          <button class="hud-btn icon-only" id="closeCloudBtn" aria-label="Close">✕</button>
+        </div>
+        <div class="shop-body" id="cloudBody"></div>
+      </div>
+    </div>
   </div>`;
 
 const canvas = document.querySelector<HTMLCanvasElement>('#game')!;
@@ -877,6 +907,7 @@ const cutsLabel = document.querySelector<HTMLElement>('#cutsLabel')!;
 const shopBtn = document.querySelector<HTMLButtonElement>('#shopBtn')!;
 const shopDot = document.querySelector<HTMLElement>('#shopDot')!;
 const levelsBtn = document.querySelector<HTMLButtonElement>('#levelsBtn')!;
+const cloudBtn = document.querySelector<HTMLButtonElement>('#cloudBtn')!;
 const soundBtn = document.querySelector<HTMLButtonElement>('#soundBtn')!;
 const resetBtn = document.querySelector<HTMLButtonElement>('#resetBtn')!;
 const stuckToast = document.querySelector<HTMLDivElement>('#stuckToast')!;
@@ -912,6 +943,11 @@ const shopToast = document.querySelector<HTMLElement>('#shopToast')!;
 const shopBody = document.querySelector<HTMLDivElement>('#shopBody')!;
 const closeShopBtn = document.querySelector<HTMLButtonElement>('#closeShopBtn')!;
 const shopTabs = document.querySelectorAll<HTMLButtonElement>('.shop-tab');
+
+const cloudModal = document.querySelector<HTMLDivElement>('#cloudModal')!;
+const cloudSub = document.querySelector<HTMLElement>('#cloudSub')!;
+const cloudBody = document.querySelector<HTMLDivElement>('#cloudBody')!;
+const closeCloudBtn = document.querySelector<HTMLButtonElement>('#closeCloudBtn')!;
 
 let levelIndex = 0;
 let attemptsOnLevel = 0;
@@ -952,6 +988,14 @@ function openLevel(index: number, isRetry = false) {
   overlay.classList.add('hidden');
   levelsModal.classList.add('hidden');
   shopModal.classList.add('hidden');
+  cloudModal.classList.add('hidden');
+  analytics.trackLevelStart({
+    levelId: LEVELS[clamped].id,
+    tourId: LEVELS[clamped].tourId,
+    levelIndex: clamped,
+    isRetry,
+    attemptNumber: attemptsOnLevel + 1,
+  });
   syncHud();
 }
 
@@ -1016,6 +1060,21 @@ function showWinOverlay(cuts: number, landingErrorPx: number, runRingId: string,
     runCatcherId,
   );
   sound.playWin(reward.medals);
+  cloud.schedulePush(save);
+  analytics.trackLevelWin({
+    levelId: lvl.id,
+    tourId: lvl.tourId,
+    cuts,
+    parCuts: lvl.parCuts,
+    stars: reward.medals,
+    precisionPct: reward.starEval.precisionPct,
+    precisionLabel: reward.starEval.precisionLabel,
+    ringsEarned: reward.ringsEarned,
+    gemsEarned: reward.totalGemsEarned,
+    attemptsBeforeWin: attemptsOnLevel,
+    equippedRing: runRingId,
+    equippedCatcher: runCatcherId,
+  });
 
   const isLastOverall = levelIndex === LEVELS.length - 1;
   const nextLevel = LEVELS[levelIndex + 1];
@@ -1113,6 +1172,13 @@ function showWinOverlay(cuts: number, landingErrorPx: number, runRingId: string,
 function showLoseOverlay() {
   attemptsOnLevel++;
   recordLevelMiss(save);
+  analytics.trackLevelMiss({
+    levelId: game.level.id,
+    tourId: game.level.tourId,
+    cuts: game.cuts,
+    attemptNumber: attemptsOnLevel,
+    reason: 'out_of_bounds',
+  });
 
   overlay.classList.remove('hidden');
   medalsRow.hidden = true;
@@ -1196,6 +1262,7 @@ function renderLevelsModal() {
 function openLevelsModal() {
   sound.playUiClick();
   shopModal.classList.add('hidden');
+  cloudModal.classList.add('hidden');
   renderLevelsModal();
   levelsModal.classList.remove('hidden');
 }
@@ -1272,6 +1339,8 @@ function renderShopModal() {
             sound.playUiClick();
             buyOrEquipRing(save, item.id);
             game.syncCatcherPhysics();
+            cloud.schedulePush(save);
+            analytics.trackItemEquipped('ring', item.id);
             setShopMessage(`Equipped ${item.name}!`);
             renderShopModal();
             syncHud();
@@ -1283,6 +1352,7 @@ function renderShopModal() {
             if (!canAfford) {
               sound.playUiClick();
               activeShopTab = 'bank';
+              analytics.trackShopTab('bank');
               setShopMessage(`Need ${(item.price - save.rings).toLocaleString()} more Rings — exchange Gems or grab a pack!`);
               renderShopModal();
               return;
@@ -1291,6 +1361,8 @@ function renderShopModal() {
             if (res.ok) {
               sound.playBuy();
               game.syncCatcherPhysics();
+              cloud.schedulePush(save);
+              analytics.trackItemPurchased('ring', item.id, item.price);
               setShopMessage(`Unlocked & equipped ${item.name}!`);
               renderShopModal();
               syncHud();
@@ -1356,6 +1428,7 @@ function renderShopModal() {
           refreshSkinPreviewsInPlace(colorInput.value);
         });
         colorInput.addEventListener('change', () => {
+          cloud.schedulePush(save);
           setShopMessage(`${item.name} color saved!`);
         });
         card.appendChild(colorRow);
@@ -1382,6 +1455,8 @@ function renderShopModal() {
           buyOrEquipCatcher(save, item.id);
           const appliedLive = game.syncCatcherPhysics();
           if (!appliedLive) game.loadLevel(LEVELS[levelIndex]);
+          cloud.schedulePush(save);
+          analytics.trackItemEquipped('catcher', item.id);
           highlightColorCatcherId = item.supportsColorPicker ? item.id : null;
           setShopMessage(
             item.supportsColorPicker
@@ -1400,6 +1475,7 @@ function renderShopModal() {
           if (!canAfford) {
             sound.playUiClick();
             activeShopTab = 'bank';
+            analytics.trackShopTab('bank');
             setShopMessage(`Need ${(item.price - save.rings).toLocaleString()} more Rings — exchange Gems or grab a pack!`);
             renderShopModal();
             return;
@@ -1409,6 +1485,8 @@ function renderShopModal() {
             sound.playBuy();
             const appliedLive = game.syncCatcherPhysics();
             if (!appliedLive) game.loadLevel(LEVELS[levelIndex]);
+            cloud.schedulePush(save);
+            analytics.trackItemPurchased('catcher', item.id, item.price);
             highlightColorCatcherId = item.supportsColorPicker ? item.id : null;
             setShopMessage(
               item.supportsColorPicker
@@ -1463,6 +1541,8 @@ function renderShopModal() {
         const res = exchangeGems(save, pack.id);
         if (res.ok) {
           sound.playBuy();
+          cloud.schedulePush(save);
+          analytics.trackGemsExchanged(pack.id, pack.gemsCost, res.ringsGained);
           setShopMessage(`Exchanged ${pack.gemsCost} 💎 for +${res.ringsGained.toLocaleString()} 🪙 Rings!`);
           renderShopModal();
           syncHud();
@@ -1474,11 +1554,15 @@ function renderShopModal() {
     exGroup.appendChild(exGrid);
     shopBody.appendChild(exGroup);
 
-    // Real-money Storefront Packs (sandbox grants only in Admin/Dev mode; production gated until payment checkout is wired)
+    // Real-money Storefront Packs (Stripe Checkout when enabled, Dev Sandbox in Admin/Dev, Coming Soon otherwise)
     const storeGroup = document.createElement('div');
     const storeTitle = document.createElement('div');
     storeTitle.className = 'shop-group-title';
-    storeTitle.textContent = isAdmin ? 'Ring & Gem Store Packs (Dev Sandbox)' : 'Ring & Gem Store Packs';
+    storeTitle.textContent = isStripeCheckoutEnabled
+      ? 'Ring & Gem Store Packs (Secure Stripe Checkout)'
+      : isAdmin
+        ? 'Ring & Gem Store Packs (Dev Sandbox)'
+        : 'Ring & Gem Store Packs';
     storeGroup.appendChild(storeTitle);
 
     const storeGrid = document.createElement('div');
@@ -1495,23 +1579,50 @@ function renderShopModal() {
         <div class="bank-sub">${pack.gems > 0 ? `+${pack.gems} Bonus 💎` : 'Ring Bundle'}</div>
       `;
       const btn = document.createElement('button');
-      btn.className = isAdmin ? 'shop-buy-btn' : 'shop-buy-btn locked';
-      btn.textContent = isAdmin ? `DEV GRANT · ${pack.priceUsd}` : `${pack.priceUsd} · COMING SOON`;
-      btn.addEventListener('click', () => {
-        if (!isAdmin) {
+      if (isStripeCheckoutEnabled) {
+        btn.className = 'shop-buy-btn';
+        btn.textContent = `BUY · ${pack.priceUsd}`;
+        btn.addEventListener('click', async () => {
+          sound.playUiClick();
+          if (!cloud.currentUser) {
+            setShopMessage('Sign in to Cloud Save first so your purchased Rings & Gems are backed up across devices.');
+            openCloudModal();
+            return;
+          }
+          btn.disabled = true;
+          btn.textContent = 'REDIRECTING...';
+          analytics.trackCheckoutStarted(pack.id, pack.priceUsd, pack.rings, pack.gems);
+          const res = await cloud.startCheckout(pack.id);
+          if (res.ok && res.url) {
+            window.location.href = res.url;
+          } else {
+            btn.disabled = false;
+            btn.textContent = `BUY · ${pack.priceUsd}`;
+            setShopMessage(res.error ?? 'Could not open Stripe Checkout.');
+          }
+        });
+      } else if (isAdmin) {
+        btn.className = 'shop-buy-btn';
+        btn.textContent = `DEV GRANT · ${pack.priceUsd}`;
+        btn.addEventListener('click', () => {
+          const res = claimStorePack(save, pack.id);
+          if (res.ok) {
+            sound.playBuy();
+            cloud.schedulePush(save);
+            const gemPart = res.gems > 0 ? ` + ${res.gems} 💎` : '';
+            setShopMessage(`Dev sandbox granted: +${res.rings.toLocaleString()} 🪙${gemPart}!`);
+            renderShopModal();
+            syncHud();
+          }
+        });
+      } else {
+        btn.className = 'shop-buy-btn locked';
+        btn.textContent = `${pack.priceUsd} · COMING SOON`;
+        btn.addEventListener('click', () => {
           sound.playUiClick();
           setShopMessage('Store checkout coming soon — earn Rings & Gems by clearing and 3-starring levels!');
-          return;
-        }
-        const res = claimStorePack(save, pack.id);
-        if (res.ok) {
-          sound.playBuy();
-          const gemPart = res.gems > 0 ? ` + ${res.gems} 💎` : '';
-          setShopMessage(`Dev sandbox granted: +${res.rings.toLocaleString()} 🪙${gemPart}!`);
-          renderShopModal();
-          syncHud();
-        }
-      });
+        });
+      }
       card.appendChild(btn);
       storeGrid.appendChild(card);
     }
@@ -1519,9 +1630,11 @@ function renderShopModal() {
 
     const note = document.createElement('div');
     note.className = 'bank-note';
-    note.textContent = isAdmin
-      ? 'Dev/Admin mode active: packs grant test currency with no real charge.'
-      : 'Real-money checkout is disabled in this build — earn Rings & Gems through gameplay.';
+    note.innerHTML = isStripeCheckoutEnabled
+      ? 'Payments processed securely by Stripe. Requires Cloud Save sign-in. <a href="/terms.html">Terms</a> · <a href="/privacy.html">Privacy</a>'
+      : isAdmin
+        ? 'Dev/Admin mode active: packs grant test currency with no real charge. <a href="/terms.html">Terms</a> · <a href="/privacy.html">Privacy</a>'
+        : 'Real-money checkout is disabled in this build — earn Rings &amp; Gems through gameplay. <a href="/terms.html">Terms</a> · <a href="/privacy.html">Privacy</a>';
     storeGroup.appendChild(note);
 
     shopBody.appendChild(storeGroup);
@@ -1531,16 +1644,134 @@ function renderShopModal() {
 function openShopModal(tab: 'rings' | 'catchers' | 'bank' = 'rings') {
   sound.playUiClick();
   levelsModal.classList.add('hidden');
+  cloudModal.classList.add('hidden');
   activeShopTab = tab;
   setShopMessage('');
   renderShopModal();
   shopModal.classList.remove('hidden');
+  analytics.trackShopOpen(tab, save.rings, save.gems);
 }
 
 function closeShopModal() {
   sound.playUiClick();
   highlightColorCatcherId = null;
   shopModal.classList.add('hidden');
+}
+
+// =========================================================================
+// Cloud Save & Privacy Modal
+// =========================================================================
+let cloudStatusMsg = '';
+
+function renderCloudModal() {
+  const user = cloud.currentUser;
+  cloudSub.textContent = user
+    ? `Signed in as ${user.email}`
+    : cloud.configured
+      ? 'Sign in with email to sync progress & purchases'
+      : 'Local browser save active';
+  cloudBody.innerHTML = '';
+
+  const statusLine = document.createElement('div');
+  statusLine.className = 'shop-toast';
+  statusLine.textContent = cloudStatusMsg;
+  if (cloudStatusMsg) cloudBody.appendChild(statusLine);
+
+  const cloudCard = document.createElement('div');
+  cloudCard.className = 'cloud-section';
+  if (!cloud.configured) {
+    cloudCard.innerHTML = `
+      <div class="shop-group-title">Cloud Save (Supabase)</div>
+      <p class="cloud-copy">
+        Your progress, Rings, Gems, and unlocked items are saved automatically in this browser.
+        Cloud Save activates once <code>VITE_SUPABASE_URL</code> and <code>VITE_SUPABASE_PUBLISHABLE_KEY</code> are configured.
+      </p>
+    `;
+  } else if (user) {
+    cloudCard.innerHTML = `
+      <div class="shop-group-title">Cloud Save Connected ✓</div>
+      <p class="cloud-copy">
+        Signed in as <b>${user.email}</b>.${cloud.lastSyncedAt ? ` Last synced at ${cloud.lastSyncedAt}.` : ''}
+      </p>
+      <div class="cloud-actions">
+        <button class="shop-buy-btn save-close" id="syncNowBtn">SYNC NOW</button>
+        <button class="shop-buy-btn equip" id="signOutBtn">SIGN OUT</button>
+      </div>
+    `;
+    cloudCard.querySelector<HTMLButtonElement>('#syncNowBtn')!.addEventListener('click', async () => {
+      sound.playUiClick();
+      cloudStatusMsg = 'Syncing with cloud...';
+      renderCloudModal();
+      const ok = await cloud.pullAndMerge(save, () => syncHud(), false);
+      cloudStatusMsg = ok ? 'Cloud save synced ✓' : 'Sync failed — check your connection.';
+      renderCloudModal();
+    });
+    cloudCard.querySelector<HTMLButtonElement>('#signOutBtn')!.addEventListener('click', async () => {
+      sound.playUiClick();
+      await cloud.signOut();
+      cloudStatusMsg = 'Signed out. Local progress remains on this device.';
+      renderCloudModal();
+      syncHud();
+    });
+  } else {
+    cloudCard.innerHTML = `
+      <div class="shop-group-title">Cloud Save (Passwordless Sign-In)</div>
+      <p class="cloud-copy">
+        Back up your stars, Rings, Gems, and store purchases across devices with a one-click email magic link.
+      </p>
+      <form class="cloud-form" id="cloudLoginForm">
+        <input type="email" id="cloudEmailInput" placeholder="you@example.com" required autocomplete="email" />
+        <button type="submit" class="shop-buy-btn">SEND SIGN-IN LINK</button>
+      </form>
+    `;
+    cloudCard.querySelector<HTMLFormElement>('#cloudLoginForm')!.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      sound.playUiClick();
+      const input = cloudCard.querySelector<HTMLInputElement>('#cloudEmailInput')!;
+      cloudStatusMsg = 'Sending magic link...';
+      renderCloudModal();
+      const res = await cloud.sendMagicLink(input.value);
+      cloudStatusMsg = res.message;
+      renderCloudModal();
+    });
+  }
+  cloudBody.appendChild(cloudCard);
+
+  const privacyCard = document.createElement('div');
+  privacyCard.className = 'cloud-section';
+  privacyCard.innerHTML = `
+    <div class="shop-group-title">Privacy &amp; Analytics</div>
+    <label class="privacy-toggle-row">
+      <span>Anonymous gameplay analytics (GA4) — helps us balance levels &amp; difficulty</span>
+      <input type="checkbox" id="analyticsConsentToggle" ${analytics.analyticsEnabled ? 'checked' : ''} />
+    </label>
+    <div class="cloud-legal-row">
+      <a href="/privacy.html">Privacy Policy</a>
+      <span>·</span>
+      <a href="/terms.html">Terms of Service</a>
+    </div>
+  `;
+  const consentToggle = privacyCard.querySelector<HTMLInputElement>('#analyticsConsentToggle')!;
+  consentToggle.addEventListener('change', () => {
+    sound.playUiClick();
+    analytics.setAnalyticsConsent(consentToggle.checked);
+    cloudStatusMsg = consentToggle.checked ? 'Analytics enabled.' : 'Analytics opted out ✓';
+    renderCloudModal();
+  });
+  cloudBody.appendChild(privacyCard);
+}
+
+function openCloudModal() {
+  sound.playUiClick();
+  levelsModal.classList.add('hidden');
+  shopModal.classList.add('hidden');
+  renderCloudModal();
+  cloudModal.classList.remove('hidden');
+}
+
+function closeCloudModal() {
+  sound.playUiClick();
+  cloudModal.classList.add('hidden');
 }
 
 // =========================================================================
@@ -1553,6 +1784,13 @@ function manualRetry() {
   // Aborting a run after making a cut breaks the active win streak (prevents reset-scumming to preserve +50% streak).
   if (game.state === 'playing' && game.cuts > 0) {
     recordLevelMiss(save);
+    analytics.trackLevelMiss({
+      levelId: game.level.id,
+      tourId: game.level.tourId,
+      cuts: game.cuts,
+      attemptNumber: attemptsOnLevel + 1,
+      reason: 'manual_retry',
+    });
   }
   attemptsOnLevel++;
   openLevel(levelIndex, true);
@@ -1586,9 +1824,16 @@ shopTabs.forEach((tabBtn) => {
   tabBtn.addEventListener('click', () => {
     sound.playUiClick();
     activeShopTab = tabBtn.dataset.tab as 'rings' | 'catchers' | 'bank';
+    analytics.trackShopTab(activeShopTab);
     setShopMessage('');
     renderShopModal();
   });
+});
+
+cloudBtn.addEventListener('click', () => openCloudModal());
+closeCloudBtn.addEventListener('click', () => closeCloudModal());
+cloudModal.addEventListener('click', (e) => {
+  if (e.target === cloudModal) closeCloudModal();
 });
 
 brandLogoBtn.addEventListener('click', () => openLevelsModal());
@@ -1624,6 +1869,7 @@ overlayLevels.addEventListener('click', () => {
 tipBtn.addEventListener('click', () => {
   sound.playUiClick();
   showingTip = true;
+  analytics.trackTipRevealed(game.level.id, attemptsOnLevel);
   syncHud();
 });
 prevBtn.addEventListener('click', () => {
@@ -1648,8 +1894,10 @@ window.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
     if (!shopModal.classList.contains('hidden')) closeShopModal();
     else if (!levelsModal.classList.contains('hidden')) closeLevelsModal();
+    else if (!cloudModal.classList.contains('hidden')) closeCloudModal();
     return;
   }
+  if (!cloudModal.classList.contains('hidden')) return;
   if (e.key === 'l' || e.key === 'L') {
     if (levelsModal.classList.contains('hidden')) openLevelsModal();
     else closeLevelsModal();
@@ -1675,14 +1923,49 @@ window.addEventListener('keydown', (e) => {
 });
 
 syncSoundButton();
+analytics.init({ equippedRing: save.equippedRing, equippedCatcher: save.equippedCatcher });
 const initialIdx = levelFromHash() ?? Math.min(save.lastLevelIndex, LEVELS.length - 1);
 openLevel(initialIdx);
+
+// Initialize optional Cloud Save and handle return from Stripe Checkout (?checkout=success&session_id=...)
+void cloud.init(save, () => syncHud()).then(async () => {
+  syncHud();
+  const params = new URLSearchParams(window.location.search);
+  const checkoutState = params.get('checkout');
+  const sessionId = params.get('session_id');
+  if (checkoutState === 'success' && sessionId && cloud.currentUser) {
+    openShopModal('bank');
+    setShopMessage('Confirming your Stripe payment...');
+    for (let attempt = 0; attempt < 8; attempt++) {
+      const st = await cloud.checkOrderFulfillment(sessionId);
+      if (st.fulfilled) {
+        await cloud.pullAndMerge(save, () => syncHud(), true);
+        sound.playBuy();
+        analytics.trackCheckoutCompleted(st.packId ?? 'pack', st.rings ?? 0, st.gems ?? 0);
+        const gemPart = st.gems && st.gems > 0 ? ` + ${st.gems} 💎` : '';
+        setShopMessage(`Payment confirmed! Added +${(st.rings ?? 0).toLocaleString()} 🪙${gemPart}!`);
+        renderShopModal();
+        syncHud();
+        break;
+      }
+      await new Promise((r) => window.setTimeout(r, 1500));
+    }
+    history.replaceState(null, '', window.location.pathname + window.location.hash);
+  } else if (checkoutState === 'cancelled') {
+    openShopModal('bank');
+    setShopMessage('Checkout cancelled — no charge was made.');
+    history.replaceState(null, '', window.location.pathname + window.location.hash);
+  }
+});
 
 // Fixed-step simulation so gravity runs in real time regardless of display refresh rate.
 let last = performance.now();
 let accumulator = 0;
 function frame(now: number) {
-  const modalOpen = !shopModal.classList.contains('hidden') || !levelsModal.classList.contains('hidden');
+  const modalOpen =
+    !shopModal.classList.contains('hidden') ||
+    !levelsModal.classList.contains('hidden') ||
+    !cloudModal.classList.contains('hidden');
   game.paused = modalOpen;
   if (modalOpen) {
     last = now;

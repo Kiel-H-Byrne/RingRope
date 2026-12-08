@@ -9,7 +9,13 @@
     "preview": "vite preview"
   },
   "devDependencies": {
+    "@netlify/functions": "^6.2.0",
+    "@types/node": "^26.6.11",
     "typescript": "^5.9.2",
     "vite": "^7.1.9"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.120.0",
+    "stripe": "^23.2.0"
   }
 }
