@@ -1,20 +1,126 @@
 import type { RopeKind, SurfaceKind } from './types';
 
+interface NavigatorWithAudioSession extends Navigator {
+  audioSession?: { type: string };
+}
+
+function isIOSDevice(): boolean {
+  if (typeof navigator === 'undefined') return false;
+  const ua = navigator.userAgent || '';
+  if (/iPad|iPhone|iPod/i.test(ua)) return true;
+  // iPadOS 13+ reports MacIntel with multi-touch support.
+  return navigator.platform === 'MacIntel' && (navigator.maxTouchPoints ?? 0) > 1;
+}
+
 class SoundEngine {
   private ctx: AudioContext | null = null;
   private noiseBuffer: AudioBuffer | null = null;
+  private listenersBound = false;
+  private preferPlaybackSession = false;
   muted = false;
+
+  /**
+   * Uses the standard W3C Audio Session API (iOS/Safari 16.4+) to switch between:
+   * - `'ambient'`: default iOS behavior — respects the hardware Silent switch.
+   * - `'playback'`: routes Web Audio through the media channel so audio plays
+   *   even when the iPhone's side Silent switch is on.
+   */
+  private setAudioSessionMode(mode: 'ambient' | 'playback'): boolean {
+    try {
+      const nav = navigator as NavigatorWithAudioSession;
+      if (!nav.audioSession) return false;
+      nav.audioSession.type = mode;
+      return nav.audioSession.type === mode;
+    } catch {
+      return false;
+    }
+  }
+
+  /**
+   * Called when the player explicitly toggles the speaker button on/off.
+   * - On launch, iOS stays in `'ambient'` mode (respecting the side Silent switch).
+   * - Toggling sound ON requests `'playback'` mode via `navigator.audioSession`
+   *   so audio works even with Silent Mode on (iOS 16.4+).
+   * - If running on an older iOS device where `navigator.audioSession` is unavailable,
+   *   returns `needsSilentSwitchOff: true` so the UI can notify the player.
+   */
+  togglePlaybackOverride(enabled: boolean): {
+    bypassedSilentSwitch: boolean;
+    needsSilentSwitchOff: boolean;
+  } {
+    this.setMuted(!enabled);
+    if (!enabled) {
+      this.preferPlaybackSession = false;
+      this.setAudioSessionMode('ambient');
+      return { bypassedSilentSwitch: false, needsSilentSwitchOff: false };
+    }
+
+    this.preferPlaybackSession = true;
+    const bypassed = this.setAudioSessionMode('playback');
+    this.unlock();
+    return {
+      bypassedSilentSwitch: bypassed,
+      needsSilentSwitchOff: !bypassed && isIOSDevice(),
+    };
+  }
+
+  /**
+   * Registers standard gesture & lifecycle listeners so standalone PWAs unlock
+   * Web Audio on `touchend`/`pointerup`/`click` and recover automatically from
+   * Apple WebKit's `'interrupted'` state after app switching or screen lock.
+   */
+  initAutoUnlock() {
+    if (this.listenersBound || typeof window === 'undefined') return;
+    this.listenersBound = true;
+
+    const onGesture = () => {
+      if (this.muted) return;
+      if (!this.ctx || (this.ctx.state as string) !== 'running') {
+        this.unlock();
+      }
+    };
+
+    const events: Array<keyof WindowEventMap> = [
+      'touchstart',
+      'touchend',
+      'pointerdown',
+      'pointerup',
+      'click',
+      'keydown',
+    ];
+    for (const ev of events) {
+      window.addEventListener(ev, onGesture, { capture: true, passive: true });
+    }
+
+    const onReturn = () => {
+      if (document.hidden || this.muted || !this.ctx) return;
+      if (this.preferPlaybackSession) {
+        this.setAudioSessionMode('playback');
+      }
+      if ((this.ctx.state as string) !== 'running') {
+        void this.ctx.resume().catch(() => {});
+      }
+    };
+    document.addEventListener('visibilitychange', onReturn);
+    window.addEventListener('pageshow', onReturn);
+    window.addEventListener('focus', onReturn);
+  }
 
   unlock() {
     if (this.muted) return;
+
     if (!this.ctx) {
-      const Ctx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      const Ctx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
       if (!Ctx) return;
       this.ctx = new Ctx();
       this.noiseBuffer = this.createNoiseBuffer(this.ctx);
     }
-    if (this.ctx.state === 'suspended') {
-      void this.ctx.resume();
+
+    // Handle both standard 'suspended' and Apple WebKit's non-standard 'interrupted' state.
+    if ((this.ctx.state as string) !== 'running') {
+      void this.ctx.resume().catch(() => {});
     }
   }
 
@@ -42,7 +148,11 @@ class SoundEngine {
   private ready(): AudioContext | null {
     if (this.muted) return null;
     if (!this.ctx) this.unlock();
-    if (!this.ctx || this.ctx.state !== 'running') return null;
+    if (!this.ctx) return null;
+    if ((this.ctx.state as string) !== 'running') {
+      void this.ctx.resume().catch(() => {});
+      return null;
+    }
     return this.ctx;
   }
 

@@ -738,6 +738,7 @@ class Game {
       this.pointer = getPoint(e);
     });
     this.canvas.addEventListener('pointerup', (e) => {
+      sound.unlock();
       const end = getPoint(e);
       const start = this.dragStart;
       this.dragStart = null;
@@ -759,6 +760,7 @@ class Game {
 // =========================================================================
 const save = loadSave();
 sound.setMuted(save.muted);
+sound.initAutoUnlock();
 
 const app = document.querySelector<HTMLDivElement>('#app')!;
 app.innerHTML = `
@@ -791,6 +793,7 @@ app.innerHTML = `
     </header>
     <main class="game-wrap">
       <canvas id="game" aria-label="Catch Your Ring physics puzzle game"></canvas>
+      <div id="audioToast" class="audio-toast" role="status" aria-live="polite" hidden></div>
       <div id="stuckToast" class="stuck-toast" hidden>
         <span>Ring stopped — try another angle</span>
         <button id="stuckRetryBtn">RETRY (R)</button>
@@ -910,6 +913,7 @@ const levelsBtn = document.querySelector<HTMLButtonElement>('#levelsBtn')!;
 const cloudBtn = document.querySelector<HTMLButtonElement>('#cloudBtn')!;
 const soundBtn = document.querySelector<HTMLButtonElement>('#soundBtn')!;
 const resetBtn = document.querySelector<HTMLButtonElement>('#resetBtn')!;
+const audioToast = document.querySelector<HTMLDivElement>('#audioToast')!;
 const stuckToast = document.querySelector<HTMLDivElement>('#stuckToast')!;
 const stuckRetryBtn = document.querySelector<HTMLButtonElement>('#stuckRetryBtn')!;
 const hintText = document.querySelector<HTMLElement>('#hintText')!;
@@ -1804,13 +1808,40 @@ stuckRetryBtn.addEventListener('click', () => {
   sound.playUiClick();
   manualRetry();
 });
+let audioToastTimer: number | null = null;
+function showAudioToast(message: string) {
+  audioToast.textContent = message;
+  audioToast.hidden = false;
+  if (audioToastTimer !== null) window.clearTimeout(audioToastTimer);
+  audioToastTimer = window.setTimeout(() => {
+    audioToast.hidden = true;
+    audioToastTimer = null;
+  }, 5000);
+}
+function hideAudioToast() {
+  audioToast.hidden = true;
+  if (audioToastTimer !== null) {
+    window.clearTimeout(audioToastTimer);
+    audioToastTimer = null;
+  }
+}
+audioToast.addEventListener('click', hideAudioToast);
+
 soundBtn.addEventListener('click', () => {
   save.muted = !save.muted;
-  sound.setMuted(save.muted);
-  if (!save.muted) sound.unlock();
+  const result = sound.togglePlaybackOverride(!save.muted);
   persistSave(save);
   syncSoundButton();
-  if (!save.muted) sound.playUiClick();
+  if (!save.muted) {
+    sound.playUiClick();
+    if (result.needsSilentSwitchOff) {
+      showAudioToast("Sound on — turn off your iPhone's side Silent switch to hear audio.");
+    } else {
+      hideAudioToast();
+    }
+  } else {
+    hideAudioToast();
+  }
 });
 
 ringsPill.addEventListener('click', () => openShopModal('rings'));
